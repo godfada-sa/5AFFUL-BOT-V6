@@ -56,6 +56,7 @@ const run = (sock, reply, over = {}) => cmd.run({
   msg: { key: { id: 'CMD', remoteJid: over.jid || DM, fromMe: false }, messageTimestamp: 1700000000 },
   prefix: '.',
   reply: reply || (async () => {}),
+  historyWait: 200, // the fake phone answers at once; a real one gets the full 12s
   ...over,
 });
 
@@ -160,6 +161,38 @@ test('clear: when there is nothing of mine it says that, and still clears my sid
   assert.strictEqual(calls.deletes.length, 0, 'nothing of mine to delete');
   assert.strictEqual(calls.modify.length, 1, 'the account-side clear still ran');
   assert.match(said[0], /Cleared my side of this chat/);
+});
+
+test('clear: a chat the phone knows nothing about says so instead of pretending', async () => {
+  const { sock, calls } = fakeSock();
+  msgindex.forget(DM);
+  const said = [];
+  await run(sock, async (t) => said.push(t), { isGroup: false });
+
+  assert.strictEqual(calls.history.length, 1, 'it asked the phone first');
+  assert.strictEqual(calls.deletes.length, 0);
+  assert.match(said[0], /no messages of mine on record/);
+  assert.doesNotMatch(said[0], /Deleted/);
+});
+
+test('clear: only the messages it dealt with leave the list, the untried ones stay', async () => {
+  const { sock, calls } = fakeSock();
+  msgindex.forget(DM);
+  for (let i = 0; i < 120; i += 1) msgindex.remember(DM, { id: `B${i}`, remoteJid: DM, fromMe: true });
+  await run(sock, async () => {}, { isGroup: false });
+
+  assert.strictEqual(calls.deletes.length, 80);
+  assert.strictEqual(msgindex.list(DM).length, 40, 'the 40 it never got to are still there');
+  assert.strictEqual(msgindex.list(DM)[0].id, 'B39', 'the oldest of the leftovers is next');
+});
+
+test('msgindex: drop takes exactly the ids it is given', () => {
+  msgindex.forget(DM);
+  for (const id of ['A', 'B', 'C']) msgindex.remember(DM, { id, remoteJid: DM, fromMe: true });
+  assert.strictEqual(msgindex.drop(DM, ['B', 'ZZ']), 1, 'one match');
+  assert.deepStrictEqual(msgindex.list(DM).map((e) => e.id), ['C', 'A']);
+  assert.strictEqual(msgindex.drop(DM, ['A', 'C']), 2);
+  assert.strictEqual(msgindex.list(DM).length, 0, 'the empty bucket is removed');
 });
 
 test('clear: a message WhatsApp refuses does not stop the rest', async () => {

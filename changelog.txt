@@ -1,3 +1,10 @@
+5AFFUL V6 v1.0.20 - .clear asks the phone for the older messages too
+
+FIXED IN 1.0.20
+- FIXED `.clear` only saw the messages the bot had written since it last started, so a chat that was busy before this version kept its old history. It now asks the phone for the chat's older messages whenever it has only a few on record — the same on-demand history request a linked device makes when an old conversation is opened — and then deletes them.
+- The list keeps only the messages a run did not get to, so a second `clear` carries on where the first stopped instead of starting the same batch again.
+- A chat the phone sends nothing back for is reported plainly ("no messages of mine on record, your phone did not send the older list") instead of a silence that looks like nothing happened.
+
 5AFFUL V6 v1.0.19 - .clear deletes the messages, not just my copy of the chat
 
 FIXED IN 1.0.19
