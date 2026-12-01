@@ -154,7 +154,9 @@ test('public README: the numbers match the code and the session ID wording match
   assert.strictEqual(Number(m[1]), visible.length, 'command count matches the commands members can see');
   assert.strictEqual(Number(m[2]), cats, 'category count matches the menu members see');
   assert.ok(!/24 hours/i.test(readme), 'no 24 hour session wording');
-  const site = fs.readFileSync(path.join(ROOT, 'core/sessionid.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'core/setup.js'), 'utf8');
+  // the released build is obfuscated: its string literals escape the spaces as \x20
+  const site = (fs.readFileSync(path.join(ROOT, 'core/sessionid.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'core/setup.js'), 'utf8'))
+    .replace(/\\x20/g, ' ');
   assert.match(site, /expires after 5 minutes/);
   assert.match(readme, /5 minutes/);
   for (const bad of ['config.env', 'CONSOLE_LINK', 'GitHub Actions', 'core/boot.js']) assert.ok(!readme.includes(bad), `the public README does not mention ${bad}`);

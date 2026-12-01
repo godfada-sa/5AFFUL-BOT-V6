@@ -1,3 +1,8 @@
+5AFFUL V6 v1.0.21 - the release check reads the obfuscated file correctly
+
+FIXED IN 1.0.21
+- FIXED the shipped `tests/v092.test.js` check that the session ID wording matches the code failed in the released build: it compared plain text against an obfuscated file, whose string literals escape the spaces as \x20. It now reads both forms, so a fresh clone of the release passes its own test suite again.
+
 5AFFUL V6 v1.0.20 - .clear asks the phone for the older messages too
 
 FIXED IN 1.0.20
