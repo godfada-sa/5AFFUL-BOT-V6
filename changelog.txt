@@ -1,3 +1,9 @@
+5AFFUL V6 v1.0.17 - one chat for you, on every device
+
+FIXED IN 1.0.17
+- FIXED a copy meant for you (a view-once that was opened or replied to, a saved status, a note) could arrive in a second chat on your other device: your phone hands the bot your chat as a phone number and the second device hands it as a hidden LID, and a message sent to the other form opens its own chat there. There is now ONE owner chat: the LID as soon as WhatsApp shows one, otherwise the number, and the remembered id is kept in that same form so writing from either device never moves it.
+- FIXED `vv` checked "is this the same chat" by comparing ids literally, so the phone-number form and the LID form of one chat counted as two; the two forms of one person are now recognised as one chat.
+
 5AFFUL V6 v1.0.16 - one command empties a chat
 
 NEW IN 1.0.16
