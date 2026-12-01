@@ -1,3 +1,9 @@
+5AFFUL V6 v1.0.18 - .clear works in the chat you type it in
+
+FIXED IN 1.0.18
+- FIXED `.clear` emptied a direct chat the wrong way and refused in a group. It now does what your phone does when you delete a chat: the whole conversation up to the command is deleted from my side, the chat leaves the chat list, and the confirmation brings it back with one message in it. Type it in a direct message or in a group — it acts on whichever chat you sent it in.
+- FIXED the bot still remembered a chat after clearing it. The chat's memory is dropped at the same moment, so nothing from above is quoted back later.
+
 5AFFUL V6 v1.0.17 - one chat for you, on every device
 
 FIXED IN 1.0.17
