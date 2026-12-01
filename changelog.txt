@@ -1,3 +1,9 @@
+5AFFUL V6 v1.0.19 - .clear deletes the messages, not just my copy of the chat
+
+FIXED IN 1.0.19
+- FIXED `.clear` did nothing anyone could see. It asked WhatsApp for "Clear chat", which only empties the bot's own copy of the conversation, so every message stayed exactly where it was. It now deletes the messages themselves, for everyone: my own first, newest first, up to 80 in one run and spaced out so it does not look like a raid, and in a group the members' messages too while I am an admin. Your own messages in a direct chat stay on your phone — no account can delete somebody else's message there, and it says so instead of pretending.
+- NEW the bot remembers the message ids of every chat (data/msgindex.json, the newest 150 per chat, kept 14 days), so a restart does not lose them, and a chat it has never written in is loaded from your phone first with WhatsApp's own on-demand history request — the same one a linked device uses when you open an old conversation.
+
 5AFFUL V6 v1.0.18 - .clear works in the chat you type it in
 
 FIXED IN 1.0.18
