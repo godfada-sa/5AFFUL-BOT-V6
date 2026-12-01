@@ -6,14 +6,14 @@ const { parentPort, workerData } = require('node:worker_threads');
 const { getQuickJS } = require('quickjs-emscripten');
 const { limits } = workerData;
 
-// What a plugin sees as "tfx" (Plugin API v1, stage 1a). Every call becomes a text message to the broker.
+// What a plugin sees as "safful" (Plugin API v1, stage 1a). Every call becomes a text message to the broker.
 const PRELUDE = `(function () {
   var hs = globalThis.__hostSync, ha = globalThis.__hostAsync, hd = globalThis.__hostDone;
   delete globalThis.__hostSync; delete globalThis.__hostAsync; delete globalThis.__hostDone;
   var handlers = { command: Object.create(null), schedule: Object.create(null), event: Object.create(null) };
   var send = function (name, args) { return hs(name, JSON.stringify(args === undefined ? {} : args)); };
   var ask = function (name, args) { return ha(name, JSON.stringify(args === undefined ? {} : args)).then(function (s) { return JSON.parse(s); }); };
-  var tfx = {
+  var safful = {
     command: function (n, f) { handlers.command[String(n)] = f; },
     schedule: function (n, f) { handlers.schedule[String(n)] = f; },
     on: function (n, f) { handlers.event[String(n)] = f; },
@@ -69,8 +69,8 @@ const PRELUDE = `(function () {
     }),
     owner: Object.freeze({ notify: function (t) { return ask('owner.notify', { text: String(t) }); } })
   };
-  Object.freeze(tfx);
-  globalThis.tfx = tfx;
+  Object.freeze(safful);
+  globalThis.safful = safful;
   return function (kind, name, ctxJson) {
     var h = handlers[kind] && handlers[kind][name];
     if (typeof h !== 'function') { hd('fail', 'no such handler'); return; }

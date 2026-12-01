@@ -1,5 +1,5 @@
 // Helper for tests/persistence.test.js. It is NOT a test: it is started as a separate process ("a bot run"), does one job
-// against the data folder in TURBOFEX_DATA, prints a JSON line, and then stops in the way the test asks
+// against the data folder in SAFFUL_DATA, prints a JSON line, and then stops in the way the test asks
 // (exit, SIGTERM like a panel, or SIGKILL like a crash).
 const path = require('path');
 const ROOT = path.join(__dirname, '..');

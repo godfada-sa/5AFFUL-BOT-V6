@@ -5,7 +5,7 @@
   "apiVersion": 1,
   "name": "Welcome Example",
   "description": "A tiny example that says hello when somebody joins a group where it is allowed.",
-  "author": { "name": "TurboFex" },
+  "author": { "name": "SAFFUL" },
   "permissions": ["chat.send", "events.members"],
   "events": ["member.join"]
 }

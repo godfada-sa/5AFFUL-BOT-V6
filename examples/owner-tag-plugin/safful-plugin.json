@@ -7,7 +7,7 @@
   "category": "autoreply",
   "name": "Owner Tag Reply",
   "description": "Replies with your custom message when someone tags the owner in a group.",
-  "author": { "name": "TurboFex" },
+  "author": { "name": "SAFFUL" },
   "permissions": ["chat.send", "events.message"],
   "events": ["message"],
   "settings": [

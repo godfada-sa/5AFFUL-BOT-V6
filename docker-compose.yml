@@ -5,9 +5,9 @@
 #   ACCOUNTS=main,shop            (only when you want several accounts; see "Several accounts" in README.md)
 #   SESSION_ID_SHOP=5AFFUL-....   (the session ID of the account called shop)
 services:
-  turbofex:
+  safful:
     build: .
-    container_name: turbofex
+    container_name: safful
     restart: unless-stopped
     environment:
       SESSION_ID: "${SESSION_ID:-}"

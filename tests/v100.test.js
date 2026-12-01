@@ -94,7 +94,7 @@ test('ytsearch: lists results, keeps them on disk, and downloads the chosen one 
     assert.match(s.out.replies.join('\n'), /Song 1[\s\S]*Song 3/);
     // the list is on disk: it is still there after a restart
     require('../core/jsonstore').all().find((x) => x.name === 'ytsearch-results').flush();
-    const onDisk = JSON.parse(fs.readFileSync(path.join(process.env.TURBOFEX_DATA, 'ytsearch-results.json'), 'utf8'));
+    const onDisk = JSON.parse(fs.readFileSync(path.join(process.env.SAFFUL_DATA, 'ytsearch-results.json'), 'utf8'));
     assert.strictEqual(Object.values(onDisk.lists)[0].items.length, 3);
     const v = fakeCtx({ args: ['video', '2'] });
     await cmd.run(v.ctx);
@@ -140,7 +140,7 @@ test('pdfmaker: joining keeps every page in order, also when joined again', () =
   assert.strictEqual(pdfmaker.merge([a]).length > 0, true);
   if (spawnSync('pdftotext', ['-v']).status === 0 || spawnSync('pdftotext', ['-v']).error === undefined) {
     // the real page order, read by a PDF reader
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tfx-ord-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'safful-ord-'));
     try {
       const f = path.join(dir, 'o.pdf');
       fs.writeFileSync(f, pdfmaker.merge([pdfmaker.fromText('FIRST'), pdfmaker.fromText('SECOND'), pdfmaker.fromText('THIRD')]));
@@ -159,7 +159,7 @@ test('pdfmaker: protected or unreadable PDFs are refused with a clear reason', (
 });
 
 test('pdfmaker: PDFs from other programs (compressed object streams) can be joined, and the result passes qpdf', { skip: spawnSync('qpdf', ['--version']).status === 0 ? false : 'qpdf is not installed here' }, () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tfx-pdf-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'safful-pdf-'));
   try {
     const seed = path.join(dir, 'seed.pdf');
     fs.writeFileSync(seed, pdfmaker.fromText('seed\n'.repeat(300)));
@@ -212,7 +212,7 @@ test('pdf command: text to PDF, help, and the add / list / make / clear list tha
     const list = fakeCtx({ args: ['list'], rest: 'list' });
     await cmd.run(list.ctx);
     assert.match(list.out.replies.join(' '), /Your list \(2\)/);
-    assert.ok(fs.existsSync(path.join(process.env.TURBOFEX_DATA, 'pdf-queue')));
+    assert.ok(fs.existsSync(path.join(process.env.SAFFUL_DATA, 'pdf-queue')));
 
     const make = fakeCtx({ args: ['make', 'report'], rest: 'make report' });
     await cmd.run(make.ctx);

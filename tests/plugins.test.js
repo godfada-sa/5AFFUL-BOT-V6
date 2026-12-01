@@ -21,8 +21,8 @@ const root = path.join(dir, 'plugins');
 function makePlugin(folder, over = {}, source) {
   const d = path.join(root, folder); fs.mkdirSync(d, { recursive: true });
   const m = { manifestVersion: 1, id: folder, version: '1.0.0', apiVersion: 1, name: 'Hello ' + folder, description: 'Says hello', author: { name: 'Dev' }, permissions: ['chat.send'], commands: [{ name: 'hello' + folder.replace(/-/g, ''), who: 'everyone', description: 'Says hello' }], ...over };
-  fs.writeFileSync(path.join(d, 'turbofex-plugin.json'), JSON.stringify(m));
-  fs.writeFileSync(path.join(d, 'index.js'), source || `tfx.command('${m.commands && m.commands[0] ? m.commands[0].name : 'x'}', (c) => c.reply('hello ' + c.sender.name + ' ' + c.chat.id));`);
+  fs.writeFileSync(path.join(d, 'safful-plugin.json'), JSON.stringify(m));
+  fs.writeFileSync(path.join(d, 'index.js'), source || `safful.command('${m.commands && m.commands[0] ? m.commands[0].name : 'x'}', (c) => c.reply('hello ' + c.sender.name + ' ' + c.chat.id));`);
   return d;
 }
 const ctxFor = (over = {}) => { const replies = []; return { replies, c: { jid: '1203630000000@g.us', args: [], rest: '', prefix: '.', isGroup: true, isAdmin: true, isOwner: false, msg: { key: { participant: '27811111111@s.whatsapp.net' }, pushName: 'Sam' }, groupMetadata: { subject: 'Team', participants: [{ id: 'a', admin: 'admin' }, { id: 'b' }] }, reply: async (t) => { replies.push(t); }, ...over } }; };
@@ -55,7 +55,7 @@ test('manifest: bad ones are refused with a clear reason', () => {
   bad({ commands: [{ name: 'ping', who: 'everyone', description: 'x' }] }, /already used/);
   bad({ commands: [{ name: 'Bad Name', who: 'everyone', description: 'x' }] }, /bad command name/);
   bad({ commands: [{ name: 'okname', who: 'nobody', description: 'x' }] }, /who must be/);
-  bad({ minBotVersion: '9.0.0' }, /needs TurboFex/);
+  bad({ minBotVersion: '9.0.0' }, /needs 5AFFUL V6/);
   bad({ pricing: { model: 'paid' } }, /only free/);
   bad({ events: ['message'] }, /needs the permission events.message/);
   bad({ events: ['everything'], permissions: ['chat.send'] }, /unknown event/);
@@ -144,7 +144,7 @@ test('a plugin whose files were changed after install is not started until it is
 });
 
 test('a plugin that breaks the rules is switched off and the owner is told; members see a calm message', async () => {
-  makePlugin('rude', { commands: [{ name: 'rude', who: 'everyone', description: 'x' }] }, "tfx.command('rude', async () => { for (let i = 0; i < 8; i++) { try { await tfx.owner.notify('x'); } catch (e) {} } });");
+  makePlugin('rude', { commands: [{ name: 'rude', who: 'everyone', description: 'x' }] }, "safful.command('rude', async () => { for (let i = 0; i < 8; i++) { try { await safful.owner.notify('x'); } catch (e) {} } });");
   const code = (await run('plugin install rude', {})).match(/confirm (\w{4})/)[1]; await run('plugin confirm ' + code, {});
   plugins.start(sock); // gives the manager a connection to tell the owner
   const first = ctxFor(); await commands.get('rude').run(first.c);
@@ -155,7 +155,7 @@ test('a plugin that breaks the rules is switched off and the owner is told; memb
 });
 
 test('plugin replies never show internals to members', async () => {
-  makePlugin('crashy', { commands: [{ name: 'crashy', who: 'everyone', description: 'x' }] }, "tfx.command('crashy', () => { throw new Error('secret detail /home/x'); });");
+  makePlugin('crashy', { commands: [{ name: 'crashy', who: 'everyone', description: 'x' }] }, "safful.command('crashy', () => { throw new Error('secret detail /home/x'); });");
   const code = (await run('plugin install crashy', {})).match(/confirm (\w{4})/)[1]; await run('plugin confirm ' + code, {});
   const m = ctxFor(); await commands.get('crashy').run(m.c);
   assert.match(m.replies[0], /did not work/); assert.ok(!/secret|home|crashy/.test(m.replies[0]));
@@ -176,7 +176,7 @@ test('limits: max and guard can be changed and are checked', async () => {
 
 test('only the most recently used plugins stay awake when a limit is set', async () => {
   for (const n of ['one', 'two', 'three']) {
-    makePlugin('lim-' + n, { commands: [{ name: 'lim' + n, who: 'everyone', description: 'x' }] }, `tfx.command('lim${n}', (c) => c.reply('ok'));`);
+    makePlugin('lim-' + n, { commands: [{ name: 'lim' + n, who: 'everyone', description: 'x' }] }, `safful.command('lim${n}', (c) => c.reply('ok'));`);
     const code = (await run('plugin install lim-' + n, {})).match(/confirm (\w{4})/)[1]; await run('plugin confirm ' + code, {});
   }
   await run('plugin set max 2', {});
@@ -190,7 +190,7 @@ test('stopping the plugins removes every plugin command; the bot itself is untou
   assert.strictEqual(plugins.isRunning(), false);
 });
 
-test('the .plugin replies follow the TurboFex format and never print "undefined"', async () => {
+test('the .plugin replies follow the SAFFUL format and never print "undefined"', async () => {
   for (const line of ['plugin', 'plugin help', 'plugin set', 'plugin list', 'plugin bogus']) {
     const r = await run(line, {}); assert.ok(!/undefined|null/.test(r), line + ': ' + r); assert.ok(/[✅⚠️ℹ️🧩]/u.test(r), line);
   }
@@ -234,14 +234,11 @@ test('v1.6.11: the samples in examples are no longer offered to bot owners, and 
   assert.ok(!state.folders().some((f) => f.includes(path.sep + 'examples' + path.sep)));
   await plugins.start();
   assert.ok(!/hello-plugin/.test(await run('plugin list', {})));
-  const f = makePlugin('hello-plugin', {}, "tfx.command('hellohelloplugin', (c) => c.reply('hi'));");
+  const f = makePlugin('hello-plugin', {}, "safful.command('hellohelloplugin', (c) => c.reply('hi'));");
   state.open().data.installed['hello-plugin'] = { version: '1.0.0', sha: 'x', enabled: false, grants: [], blocked: [] };
   plugins._dropSample();
   assert.ok(!state.open().data.installed['hello-plugin'], 'the sample is removed');
   assert.ok(!fs.existsSync(f));
-  state.open().data.installed['hello-plugin'] = { version: '1.0.0', sha: 'x', enabled: false, grants: [], blocked: [], store: { version: '1.0.0' } };
-  plugins._dropSample();
-  assert.ok(state.open().data.installed['hello-plugin'], 'a copy that came from the store is left alone');
   delete state.open().data.installed['hello-plugin'];
   plugins.turnOff();
 });
@@ -280,7 +277,7 @@ test('v1.3.7 events: plugins hear joins and group messages only where allowed, n
   await plugins.start();
   const g = '1203630000000@g.us';
   makePlugin('listener', { permissions: ['chat.send', 'events.message'], events: ['message'], commands: [{ name: 'listen', who: 'everyone', description: 'x' }] },
-    "tfx.on('message', async (c) => { await c.reply('heard:' + c.text + ':' + c.sender.id.length + ':' + c.event); }); tfx.command('listen', (c) => c.reply('cmd'));");
+    "safful.on('message', async (c) => { await c.reply('heard:' + c.text + ':' + c.sender.id.length + ':' + c.event); }); safful.command('listen', (c) => c.reply('cmd'));");
   const codeA = (await run('plugin install listener', {})).match(/confirm (\w{4})/)[1]; await run('plugin confirm ' + codeA, {});
   fs.cpSync(path.join(__dirname, '..', 'examples', 'welcome-plugin'), path.join(dir, 'plugins', 'welcome-plugin'), { recursive: true });
   const screen = await run('plugin install welcome-plugin', {});
@@ -309,7 +306,7 @@ test('v1.3.7 events: plugins hear joins and group messages only where allowed, n
 
 test('v1.3.7 a plugin can send a file it made itself, only to the chat where it was used', async () => {
   makePlugin('docmaker', { permissions: ['chat.send', 'media.send'], commands: [{ name: 'docme', who: 'everyone', description: 'x' }] },
-    "tfx.command('docme', async (c) => { await tfx.media.send({ kind: 'document', data: tfx.util.toBase64('héllo'), mimetype: 'text/plain', fileName: 'note.txt', caption: 'here' }); });");
+    "safful.command('docme', async (c) => { await safful.media.send({ kind: 'document', data: safful.util.toBase64('héllo'), mimetype: 'text/plain', fileName: 'note.txt', caption: 'here' }); });");
   const code = (await run('plugin install docmaker', {})).match(/confirm (\w{4})/)[1]; await run('plugin confirm ' + code, {});
   const out = []; const x = ctxFor({ sock: { sendMessage: async (to, m) => { out.push({ to, m }); } } });
   await commands.get('docme').run(x.c);
@@ -320,10 +317,10 @@ test('v1.3.7 a plugin can send a file it made itself, only to the chat where it 
 
 test('v1.3.7 app.json is valid and lists what a host needs to deploy the bot', () => {
   const a = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'app.json'), 'utf8'));
-  assert.strictEqual(a.name, 'TurboFex'); assert.match(a.repository, /^https:\/\/github.com\/nels0nfx\/TurboFex$/);
+  assert.strictEqual(a.name, '5AFFUL V6'); assert.match(a.repository, /^https:\/\/github\.com\/godfada-sa\/5AFFUL-BOT-V6$/);
   assert.strictEqual(a.env.SESSION_ID.required, true);
   for (const k of Object.keys(a.env)) assert.ok(a.env[k].description, k);
-  assert.ok(!JSON.stringify(a).includes('turbofexbot@')); // no private details in a public file
+  assert.ok(!JSON.stringify(a).includes('saffulbot@')); // no private details in a public file
 });
 
 test('v1.3.8 group management: the bot makes every safety check, a plugin cannot choose whom to remove', async () => {
@@ -335,10 +332,10 @@ test('v1.3.8 group management: the bot makes every safety check, a plugin cannot
     groupParticipantsUpdate: async (jid, list, action) => { calls.push(['kick', jid, list, action]); return [{ status: '200' }]; }, groupSettingUpdate: async (jid, s) => { calls.push(['setting', jid, s]); } });
   makePlugin('modplug', { permissions: ['chat.send', 'events.message', 'group.manage'], events: ['message'],
     commands: [{ name: 'banmentioned', who: 'everyone', description: 'x' }, { name: 'lockit', who: 'admin', description: 'x' }, { name: 'evil', who: 'owner', description: 'x' }] },
-    `tfx.on('message', async (c) => { if (c.text === 'spam') { try { await tfx.group.kick(c.sender.id); } catch (e) { tfx.log('refused:' + e); } } });
-     tfx.command('banmentioned', async (c) => { for (const m of c.mentions) { try { await tfx.group.kick(m); } catch (e) { tfx.log('refused:' + e); } } });
-     tfx.command('lockit', async () => { await tfx.group.close(); });
-     tfx.command('evil', async () => { try { await tfx.group.kick('0123456789abcdef'); } catch (e) { tfx.log('refused:' + e); } });`);
+    `safful.on('message', async (c) => { if (c.text === 'spam') { try { await safful.group.kick(c.sender.id); } catch (e) { safful.log('refused:' + e); } } });
+     safful.command('banmentioned', async (c) => { for (const m of c.mentions) { try { await safful.group.kick(m); } catch (e) { safful.log('refused:' + e); } } });
+     safful.command('lockit', async () => { await safful.group.close(); });
+     safful.command('evil', async () => { try { await safful.group.kick('0123456789abcdef'); } catch (e) { safful.log('refused:' + e); } });`);
   const screen = await run('plugin install modplug', {}); assert.match(screen, /🔴 Remove members/);
   await run('plugin confirm ' + screen.match(/confirm (\w{4})/)[1], {});
   const logs = () => plugins.logOf('modplug').join('\n');
@@ -390,15 +387,7 @@ test('v1.6.5: the owner counts as tagged by phone number, hidden ID or the group
   assert.deepStrictEqual(getMentioned({ message: { extendedTextMessage: { text: '@1', contextInfo: { mentionedJid: ['1@lid', '1@lid'] } } } }), ['1@lid']);
 });
 
-test('v1.6.9: a plugin withdrawn from the store is removed from the bot (record, folder and saved copy)', () => {
-  const state = require('../core/plugins/state');
-  const f = makePlugin('gone-soon'); assert.ok(fs.existsSync(f));
-  const prev = path.join(state.previousDir('gone-soon'), '1.0.0'); fs.mkdirSync(prev, { recursive: true });
-  state.open().data.installed['gone-soon'] = { version: '1.0.0', sha: 'x', enabled: false, grants: [], store: { version: '1.0.0' } };
-  assert.strictEqual(plugins.removeWithdrawn('gone-soon'), true);
-  assert.ok(!state.open().data.installed['gone-soon']); assert.ok(!fs.existsSync(f)); assert.ok(!fs.existsSync(state.previousDir('gone-soon')));
-  assert.strictEqual(plugins.removeWithdrawn('gone-soon'), false); // asking twice is harmless
-});
+;
 
 test('v1.6.9 doctor: lists installed plugins and what they are doing', () => {
   const state = require('../core/plugins/state');
@@ -419,31 +408,6 @@ test('v1.6.10: the owner can choose the menu category of a plugin, or go back to
   delete state.open().data.installed['cat-x'];
 });
 
-test('v1.7.0: the signed list of preinstalled plugins is read safely and turned into a plan', () => {
-  const registry = require('../core/plugins/registry');
-  const idx = (pre, ids = ['aaa-one', 'bbb-two', 'ccc-three']) => ({ format: 1, plugins: Object.fromEntries(ids.map((i) => [i, { versions: { '1.0.0': {} } }])), revoked: [], preinstall: pre });
-  assert.strictEqual(registry.preinstallOf({ plugins: {} }), null, 'an older store has no list');
-  assert.deepStrictEqual(registry.preinstallOf(idx([{ id: 'aaa-one', mode: 'activate' }, { id: 'aaa-one', mode: 'install' }, { id: 'X!', mode: 'install' }, { id: 'bbb-two', mode: 'wild' }, null, { id: 'ccc-three', mode: 'install' }])), [{ id: 'aaa-one', mode: 'activate' }, { id: 'ccc-three', mode: 'install' }]);
-  // nothing installed: everything on the list is installed; an older store changes nothing
-  assert.deepStrictEqual(plugins.planPreinstall(idx([{ id: 'aaa-one', mode: 'activate' }, { id: 'bbb-two', mode: 'install' }]), {}).install.map((x) => x.id + ':' + x.mode), ['aaa-one:activate', 'bbb-two:install']);
-  assert.deepStrictEqual(plugins.planPreinstall({ plugins: {} }, { 'aaa-one': { preinstalled: { mode: 'activate' } } }), { install: [], adopt: [], remove: [] });
-  // already installed from the store: adopted; the owner's own plugin with the same name: left alone; one that left the list: removed
-  const have = { 'aaa-one': { store: { version: '1.0.0' } }, 'bbb-two': { version: '1.0.0' }, 'old-pre': { preinstalled: { mode: 'install' } }, 'mine-own': { version: '1.0.0' } };
-  const plan = plugins.planPreinstall(idx([{ id: 'aaa-one', mode: 'install' }, { id: 'bbb-two', mode: 'activate' }]), have);
-  assert.deepStrictEqual(plan.adopt.map((x) => x.id), ['aaa-one']); assert.deepStrictEqual(plan.install, []); assert.deepStrictEqual(plan.remove, ['old-pre']);
-  // a plugin the store no longer offers is not installed
-  assert.deepStrictEqual(plugins.planPreinstall({ ...idx([{ id: 'aaa-one', mode: 'install' }]), revoked: [{ id: 'aaa-one' }] }, {}).install, []);
-});
+;
 
-test('v1.7.0: a preinstalled plugin cannot be removed, an activated one cannot be turned off, and the admin can still take it away', () => {
-  const state = require('../core/plugins/state'); const d = state.open().data;
-  d.installed['pre-act'] = { version: '1.0.0', sha: 'x', enabled: true, grants: [], blocked: [], store: { version: '1.0.0' }, preinstalled: { mode: 'activate' } };
-  d.installed['pre-ins'] = { version: '1.0.0', sha: 'x', enabled: false, grants: [], blocked: [], store: { version: '1.0.0' }, preinstalled: { mode: 'install' } };
-  assert.strictEqual(plugins.remove('pre-act'), false); assert.ok(d.installed['pre-act']);
-  assert.strictEqual(plugins.remove('pre-ins'), false); assert.ok(d.installed['pre-ins']);
-  assert.strictEqual(plugins.setEnabled('pre-act', false).why, 'locked'); assert.strictEqual(d.installed['pre-act'].enabled, true);
-  assert.strictEqual(plugins.setEnabled('pre-ins', false).ok, true, 'an install-only plugin can be switched off again');
-  assert.strictEqual(plugins.removeWithdrawn('pre-act', (n) => 'bye ' + n), true); assert.ok(!d.installed['pre-act'], 'the admin side can remove it');
-  assert.strictEqual(plugins.removeWithdrawn('pre-ins'), true); assert.ok(!d.installed['pre-ins']);
-  assert.strictEqual(plugins.doctor().list.some((x) => x.id === 'pre-act'), false);
-});
+;

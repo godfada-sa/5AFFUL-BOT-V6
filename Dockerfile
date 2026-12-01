@@ -1,4 +1,4 @@
-# TurboFex in Docker.  Build and start:  docker compose up -d --build   (see "Hosting guides" in README.md)
+# 5AFFUL V6 in Docker.  Build and start:  docker compose up -d --build   (see "Hosting guides" in README.md)
 FROM node:22-slim
 WORKDIR /app
 # git: some WhatsApp library packages are fetched from GitHub. ffmpeg: stickers, audio and video commands.

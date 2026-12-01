@@ -106,7 +106,7 @@ test('the knowledge is built from the real bot, so it follows updates: version, 
   assert.match(member('hello bot'), new RegExp(`${name} v${v}`));
   const news = member('what is the latest update, what changed?');
   assert.match(news, /LATEST CHANGES/);
-  assert.match(news, new RegExp(`(?:TurboFex|${name}) v${v}`));
+  assert.match(news, new RegExp(`(?:SAFFUL|${name}) v${v}`));
   // a command that did not exist before is known at once
   const fake = [...all, { name: 'zorbify', category: 'fun', description: 'Zorbify a picture: zorbify (reply to a picture)', run() {} }];
   assert.match(knowledge.forQuestion({ question: 'how do I zorbify a picture', commandList: fake }), /\.zorbify .*Zorbify a picture/);
@@ -122,7 +122,7 @@ test('notes taught by the owner: add, list, remove, no secrets, a limit', () => 
   assert.strictEqual(knowledge.addNote('Our group meets every Friday at 6pm').n, 1);
   assert.strictEqual(knowledge.addNote('Our group meets every Friday at 6pm').why, 'same');
   assert.strictEqual(knowledge.addNote('   ').why, 'empty');
-  assert.strictEqual(knowledge.addNote('my session is TFX-K7M2-9QXA-4BNP').why, 'secret');
+  assert.strictEqual(knowledge.addNote('my session is 5AFFUL-K7M2-9QXA-4BNP').why, 'secret');
   assert.strictEqual(knowledge.addNote('use this key AIzaSyA1234567890abcdefghijKLMNOP').why, 'secret');
   assert.strictEqual(knowledge.addNote('password: hunter2').why, 'secret');
   assert.deepStrictEqual(knowledge.listNotes(), ['Our group meets every Friday at 6pm']);

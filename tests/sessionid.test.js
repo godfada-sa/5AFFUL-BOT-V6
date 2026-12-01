@@ -8,8 +8,8 @@ const path = require('path');
 const sessionid = require('../core/sessionid');
 const { DATA } = require('../core/paths');
 
-const ID = 'TFX-K7M2-9QXA-4BNP';
-const ID2 = 'TFX-ABCD-EFGH-JKLM';
+const ID = '5AFFUL-K7M2-9QXA-4BNP';
+const ID2 = '5AFFUL-ABCD-EFGH-JKLM';
 const CREDS = (n) => ({ registered: true, me: { id: `${n}:5@s.whatsapp.net` }, noiseKey: {}, signedIdentityKey: {}, advSecretKey: 'abc' });
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sid-test-'));
 const quiet = () => {};
@@ -203,10 +203,6 @@ test('a 5AFFUL session ID is accepted as typed, in lowercase, without dashes or 
   assert.strictEqual(sessionid.normalize(NEW_ID.toLowerCase().replace(/-/g, '')), NEW_ID);
 });
 
-test('IDs from the older pairing site (TFX) still work for the minutes they live', () => {
-  assert.strictEqual(sessionid.normalize('TFX-K7M2-9QXA-4BNP'), 'TFX-K7M2-9QXA-4BNP');
-  assert.strictEqual(sessionid.normalize('tfxk7m29qxa4bnp'), 'TFX-K7M2-9QXA-4BNP');
-});
 
 test('a malformed 5AFFUL ID is refused, including look-alike letters', () => {
   assert.strictEqual(sessionid.normalize('5AFFUL-K7M2-9QXA-4BN'), null, 'too short');

@@ -13,17 +13,17 @@ const agents = hasAgents ? fs.readFileSync(agentsFile, 'utf8') : '';
 const onlyHere = { skip: hasAgents ? false : 'AGENTS.md is private and not in this copy' };
 
 test('AGENTS.md has the push command template, and says to send it with every ZIP', onlyHere, () => {
-  assert.ok(agents.includes('cd ~/TurboFex && unzip -o ~/storage/downloads/TurboFex-hosting-vX_Y_Z.zip -d ~/TurboFex && sh tools/protect-private.sh && git add -A && (git commit -m "vX.Y.Z - short summary" || true) && git push origin main && git tag vX.Y.Z && git push origin vX.Y.Z && sh tools/make-release.sh ~/TurboFex-hosting.zip && gh release create vX.Y.Z ~/TurboFex-hosting.zip --title "TurboFex vX.Y.Z" --notes "short summary" --latest && rm ~/TurboFex-hosting.zip'));
+  assert.ok(agents.includes('cd ~/SAFFUL && unzip -o ~/storage/downloads/SAFFUL-hosting-vX_Y_Z.zip -d ~/SAFFUL && sh tools/protect-private.sh && git add -A && (git commit -m "vX.Y.Z - short summary" || true) && git push origin main && git tag vX.Y.Z && git push origin vX.Y.Z && sh tools/make-release.sh ~/SAFFUL-hosting.zip && gh release create vX.Y.Z ~/SAFFUL-hosting.zip --title "SAFFUL vX.Y.Z" --notes "short summary" --latest && rm ~/SAFFUL-hosting.zip'));
   assert.match(agents, /Every time you hand the owner a ZIP, finish your reply with his push command/);
-  assert.match(agents, /TurboFex-hosting-vX_Y_Z\.zip/);
+  assert.match(agents, /SAFFUL-hosting-vX_Y_Z\.zip/);
 });
 
 test('AGENTS.md: the example matches the package version style, and the old wipe-everything command is gone', onlyHere, () => {
-  const example = /TurboFex-hosting-v(\d+)_(\d+)_(\d+)\.zip -d/.exec(agents);
+  const example = /SAFFUL-hosting-v(\d+)_(\d+)_(\d+)\.zip -d/.exec(agents);
   assert.ok(example, 'there is a filled-in example');
   const version = `${example[1]}.${example[2]}.${example[3]}`;
   assert.ok(agents.includes(`git tag v${version} && git push origin v${version}`), 'the example uses the same version everywhere');
-  assert.ok(agents.includes(`--title "TurboFex v${version}"`));
+  assert.ok(agents.includes(`--title "SAFFUL v${version}"`));
   assert.ok(!agents.includes('find . -mindepth 1 -maxdepth 1'), 'the wipe-first command is not the owner\'s command');
 });
 

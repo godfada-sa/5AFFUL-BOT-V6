@@ -86,10 +86,9 @@ const fail = (text) => {
 };
 
 // ----- session IDs pasted in SESSION_IDS above (same rules as core/sessionid.js) -----
-// The brand in front of every ID is 5AFFUL; IDs from older pairing sites start with TFX and still work.
+// The brand in front of every ID is 5AFFUL.
 const PREFIX = '5AFFUL';
-const OLD_PREFIXES = ['TFX'];
-const ID_RE = /^(?:5AFFUL|TFX)-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
+const ID_RE = /^5AFFUL-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
 const SESSION_FILE = path.join(ROOT, 'session_id.txt');
 
 function normalizeId(raw) {
@@ -97,7 +96,7 @@ function normalizeId(raw) {
   let body = flat;
   let head = PREFIX;
   // a leading word is only the prefix when the 12-character body follows it
-  for (const name of [PREFIX, ...OLD_PREFIXES]) {
+  for (const name of [PREFIX]) {
     if (flat.length === name.length + 12 && flat.startsWith(name)) {
       body = flat.slice(name.length);
       head = name;

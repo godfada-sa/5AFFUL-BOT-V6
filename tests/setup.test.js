@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const setup = require('../core/setup');
 
-const fresh = () => ({ sessionDir: fs.mkdtempSync(path.join(os.tmpdir(), 'tfx-session-')), number: '', ownerNumber: '', pairingNumber: '', pairMethod: '', legacyOwner: false, consoleLink: true });
+const fresh = () => ({ sessionDir: fs.mkdtempSync(path.join(os.tmpdir(), 'safful-session-')), number: '', ownerNumber: '', pairingNumber: '', pairMethod: '', legacyOwner: false, consoleLink: true });
 const talk = (answers, asked = []) => ({ ask: async (q) => { asked.push(q); return answers.length ? answers.shift() : null; }, close() {} });
 
 test('first start: asks for the number, then for pairing code or QR, and the number is both the bot and the owner', async () => {
@@ -104,7 +104,7 @@ test('the instructions name the site and the SESSION_ID setting, and never ask f
 });
 test('the config only allows console linking when CONSOLE_LINK is set', () => {
   const { execFileSync } = require('child_process');
-  const read = (env) => JSON.parse(execFileSync(process.execPath, ['-e', "const c=require('./config');console.log(JSON.stringify({l:c.consoleLink,m:c.pairMethod}))"], { cwd: path.join(__dirname, '..'), env: { ...process.env, TURBOFEX_DATA: require('os').tmpdir(), ...env } }).toString());
+  const read = (env) => JSON.parse(execFileSync(process.execPath, ['-e', "const c=require('./config');console.log(JSON.stringify({l:c.consoleLink,m:c.pairMethod}))"], { cwd: path.join(__dirname, '..'), env: { ...process.env, SAFFUL_DATA: require('os').tmpdir(), ...env } }).toString());
   assert.deepStrictEqual(read({ PAIR_METHOD: 'code', CONSOLE_LINK: '' }), { l: false, m: '' });
   assert.deepStrictEqual(read({ PAIR_METHOD: 'code', CONSOLE_LINK: '1' }), { l: true, m: 'code' });
 });

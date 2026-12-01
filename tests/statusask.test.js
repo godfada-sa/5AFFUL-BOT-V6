@@ -82,7 +82,7 @@ test('astatus: it is owner only, with its aliases', () => {
   assert.strictEqual(cmd.category, 'status');
   assert.strictEqual(cmd.ownerOnly, true);
   for (const alias of ['statussend', 'sendstatus', 'statusask']) assert.ok(cmd.aliases.includes(alias), alias);
-  assert.doesNotMatch(cmd.description, /V6|5AFFUL|turbofex|tfx/i, 'the description names no bot');
+  assert.doesNotMatch(cmd.description, /V6|5AFFUL/i, 'the description names no bot');
 });
 
 test('astatus: it is OFF until the owner switches it on', () => {

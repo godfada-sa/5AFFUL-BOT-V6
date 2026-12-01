@@ -102,7 +102,7 @@ function load(root, env = process.env) {
         acc.autoId = !acc.main; // other accounts get it in their own session_id.txt
       }
     }
-    for (const name of auto.news) notes.push(`➕ New session ID found: the account "${name}" was created (folder accounts/${name}/) and is starting.`);
+    for (const name of auto.news) notes.push(`âž• New session ID found: the account "${name}" was created (folder accounts/${name}/) and is starting.`);
   }
   if (!read && !auto) return null;
   if (!accounts.length) problems.push('No account is switched on, so the bot starts in the normal single way.');
@@ -115,13 +115,15 @@ function envFor(acc, index, base = process.env) {
     ...base,
     FLASH_CHILD: '1',
     ACCOUNT_NAME: acc.name,
-    TURBOFEX_DATA: acc.dataDir,
+    SAFFUL_DATA: acc.dataDir,
     SESSION_DIR: acc.sessionDir,
     SESSION_ID_FILE: acc.sessionIdFile,
   };
-  if (index > 0) env.TURBOFEX_NO_UPDATE = '1';
+  if (index > 0) {
+    env['SAFFUL_NO_UPDATE'] = '1';
+  }
   if (!acc.main) {
-    env.TURBOFEX_ISOLATED = '1'; // config.env must not hand this account the login or number of the main one
+    env.SAFFUL_ISOLATED = '1'; // config.env must not hand this account the login or number of the main one
     env.SESSION_ID = acc.autoId ? '' : acc.sessionId; // an ID found in the shared file is written in the account's own file instead (prepare)
     env.NUMBER = acc.number;
     env.PAIRING_NUMBER = '';
@@ -132,7 +134,7 @@ function envFor(acc, index, base = process.env) {
       env.NUMBER = acc.number;
       env.PAIRING_NUMBER = acc.number;
     }
-    if (acc.idAssigned) env.TURBOFEX_ID_ASSIGNED = '1'; // the shared file has several IDs: main only uses its own
+    if (acc.idAssigned) env.SAFFUL_ID_ASSIGNED = '1'; // the shared file has several IDs: main only uses its own
   }
   if (acc.prefix) env.BOT_PREFIX = acc.prefix;
   if (acc.timezone) env.TIMEZONE = acc.timezone;
@@ -167,7 +169,7 @@ function quarantineDuplicateSession(acc, root = path.join(__dirname, '..')) {
 function prepare(acc) {
   const duplicate = quarantineDuplicateSession(acc);
   if (duplicate) {
-    console.log(`⚠️ Account "${acc.name}" had a copy of the main login. It was moved aside to ${duplicate}; that device needs its own SESSION_ID.`);
+    console.log(`âš ï¸ Account "${acc.name}" had a copy of the main login. It was moved aside to ${duplicate}; that device needs its own SESSION_ID.`);
   }
   for (const d of [acc.dataDir, acc.sessionDir]) fs.mkdirSync(d, { recursive: true });
   try {
@@ -187,7 +189,7 @@ function prepare(acc) {
         }
       }
       if (!sessionid.readFile(acc.sessionIdFile)) {
-        console.log(`⚠️ Could not write the session ID of account "${acc.name}" to ${acc.sessionIdFile}.`);
+        console.log(`âš ï¸ Could not write the session ID of account "${acc.name}" to ${acc.sessionIdFile}.`);
       }
     }
   } catch (err) {

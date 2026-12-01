@@ -37,7 +37,7 @@ function load(file = FILE, env = process.env) {
   const applied = [];
   const parsed = parse(text);
   // an extra account (see core/accounts.js) never takes the login or the number of the main account from this file
-  const isolated = env.TURBOFEX_ISOLATED === '1';
+  const isolated = env.SAFFUL_ISOLATED === '1';
   // Termux has its own PREFIX (a folder path): the PREFIX of this file then becomes BOT_PREFIX so it still works
   if (parsed.PREFIX && env.PREFIX && /[\\/\s]/.test(env.PREFIX) && !env.BOT_PREFIX) env.BOT_PREFIX = parsed.PREFIX;
   for (const [key, value] of Object.entries(parsed)) {

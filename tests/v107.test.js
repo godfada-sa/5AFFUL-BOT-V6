@@ -1,6 +1,6 @@
 // v1.0.7: 60 new commands. No real service is called: the web, the AI and WhatsApp are fakes.
 require('./_setup');
-process.env.TURBOFEX_FAST = '1';
+process.env.SAFFUL_FAST = '1';
 const fs = require('fs');
 const path = require('path');
 const test = require('node:test');

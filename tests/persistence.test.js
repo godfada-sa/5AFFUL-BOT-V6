@@ -11,12 +11,12 @@ const { spawnSync } = require('child_process');
 
 const CHILD = path.join(__dirname, '_persist_child.js');
 const GROUP = '120363000000000001@g.us';
-const freshDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'turbofex-persist-'));
+const freshDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'safful-persist-'));
 const cleanup = (d) => fs.rmSync(d, { recursive: true, force: true });
 
 // one "bot run": returns what the child printed
 function run(dir, action, how = 'exit', arg = '') {
-  const r = spawnSync(process.execPath, [CHILD, action, how, arg], { env: { ...process.env, TURBOFEX_DATA: dir }, encoding: 'utf8', timeout: 60000 });
+  const r = spawnSync(process.execPath, [CHILD, action, how, arg], { env: { ...process.env, SAFFUL_DATA: dir }, encoding: 'utf8', timeout: 60000 });
   const line = (r.stdout || '').trim().split('\n').filter(Boolean).pop();
   let json = null;
   try {
@@ -265,8 +265,8 @@ test('a second bot on the same data folder waits and then stops; a dead lock is 
   const { spawn } = require('child_process');
   const dir = freshDir();
   const lockPath = JSON.stringify(path.join(__dirname, '../core/lock'));
-  const probe = `process.env.TURBOFEX_DATA=${JSON.stringify(dir)};require(${lockPath}).acquire(1500).then((ok)=>{console.log(JSON.stringify({ok}));process.exit(0)})`;
-  const holder = `process.env.TURBOFEX_DATA=${JSON.stringify(dir)};require(${lockPath}).acquire(1500).then(()=>{console.log('held');setTimeout(()=>process.exit(0),20000)})`;
+  const probe = `process.env.SAFFUL_DATA=${JSON.stringify(dir)};require(${lockPath}).acquire(1500).then((ok)=>{console.log(JSON.stringify({ok}));process.exit(0)})`;
+  const holder = `process.env.SAFFUL_DATA=${JSON.stringify(dir)};require(${lockPath}).acquire(1500).then(()=>{console.log('held');setTimeout(()=>process.exit(0),20000)})`;
   let first = null;
   try {
     first = spawn(process.execPath, ['-e', holder], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -372,7 +372,7 @@ test('a groups.json written by version 0.9.11 loads with every value unchanged',
     };
     fs.writeFileSync(path.join(dir, 'groups.json'), JSON.stringify(old));
     const r = spawnSync(process.execPath, ['-e', `
-      process.env.TURBOFEX_DATA=${JSON.stringify(dir)};process.env.CONSOLE_CHAT='off';
+      process.env.SAFFUL_DATA=${JSON.stringify(dir)};process.env.CONSOLE_CHAT='off';
       const s=require(${JSON.stringify(path.join(__dirname, '../whatsapp/store'))});
       const g=s.getGroup(${JSON.stringify(GROUP)});
       console.log(JSON.stringify({ mode:s.getMode(), limit:s.statusCfg().dailyLikeLimit, emojis:s.statusCfg().emojis, delay:[s.statusCfg().delayMin,s.statusCfg().delayMax], warn:s.getWarnings(${JSON.stringify(GROUP)},'27811111111'), warnLimit:g.warnLimit, filters:g.filters, mute:g.autoMute.mute, sudo:s.getSudo(), banned:s.getBanned(), sched:s.schedules()[0].text, seq:s.addSchedule({jid:'x',time:'01:00',text:'n'}).id }));

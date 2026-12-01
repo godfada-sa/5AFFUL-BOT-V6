@@ -146,7 +146,7 @@ test('v1.3.4 clean-up: old safety copies are deleted after 60 days, new ones sta
   const os = require('os');
   const path = require('path');
   const legacy = require('../core/legacyclean');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'turbofex-prune-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'safful-prune-'));
   const dir = path.join(root, 'data', 'legacy-removed', 'commands');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'old.js'), 'x');

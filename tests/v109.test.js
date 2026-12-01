@@ -1,6 +1,6 @@
 // v1.0.9: seven commands merged into five + the auto open/close reminder. No real WhatsApp: everything is a fake.
 require('./_setup');
-process.env.TURBOFEX_FAST = '1';
+process.env.SAFFUL_FAST = '1';
 const fs = require('fs');
 const path = require('path');
 const test = require('node:test');

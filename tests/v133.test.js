@@ -11,7 +11,7 @@ const envfile = require('../core/envfile');
 const hostport = require('../core/hostport');
 
 const ROOT = path.join(__dirname, '..');
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'turbofex-acc-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'safful-acc-'));
 
 test('v1.3.3: no accounts set up = the bot starts the old single way', () => {
   const root = tmp();
@@ -22,7 +22,7 @@ test('v1.3.3: no accounts set up = the bot starts the old single way', () => {
 test('v1.3.3: accounts from accounts.json: main keeps the old places, the others get their own folders', () => {
   const root = tmp();
   fs.writeFileSync(path.join(root, 'accounts.json'), JSON.stringify({ accounts: [{ name: 'Main' }, { name: 'shop', prefix: '!', timezone: 'Africa/Lagos' }, 'bad name', { name: 'shop' }, { name: 'off', enabled: false }] }));
-  const plan = accounts.load(root, { SESSION_ID_SHOP: 'TFX-AAAA-BBBB-CCCC' });
+  const plan = accounts.load(root, { SESSION_ID_SHOP: '5AFFUL-AAAA-BBBB-CCCC' });
   assert.deepStrictEqual(plan.accounts.map((a) => a.name), ['main', 'shop']);
   assert.strictEqual(plan.problems.length, 2, 'the bad name and the double name are reported');
   const [main, shop] = plan.accounts;
@@ -31,18 +31,18 @@ test('v1.3.3: accounts from accounts.json: main keeps the old places, the others
   assert.strictEqual(main.sessionIdFile, path.join(root, 'session_id.txt'));
   assert.strictEqual(shop.dataDir, path.join(root, 'accounts', 'shop', 'data'));
   assert.strictEqual(shop.sessionDir, path.join(root, 'accounts', 'shop', 'session'));
-  assert.strictEqual(shop.sessionId, 'TFX-AAAA-BBBB-CCCC', 'the SESSION_ID_SHOP variable is the login of "shop"');
-  const base = { SESSION_ID: 'TFX-MAIN-MAIN-MAIN', NUMBER: '27800000001', PATH: process.env.PATH };
+  assert.strictEqual(shop.sessionId, '5AFFUL-AAAA-BBBB-CCCC', 'the SESSION_ID_SHOP variable is the login of "shop"');
+  const base = { SESSION_ID: '5AFFUL-MAIN-MAIN-MAIN', NUMBER: '27800000001', PATH: process.env.PATH };
   const em = accounts.envFor(main, 0, base);
   const es = accounts.envFor(shop, 1, base);
-  assert.strictEqual(em.SESSION_ID, 'TFX-MAIN-MAIN-MAIN', 'main keeps its own login variables');
-  assert.strictEqual(em.TURBOFEX_NO_UPDATE, undefined, 'the first account updates the shared files');
-  assert.strictEqual(es.SESSION_ID, 'TFX-AAAA-BBBB-CCCC');
+  assert.strictEqual(em.SESSION_ID, '5AFFUL-MAIN-MAIN-MAIN', 'main keeps its own login variables');
+  assert.strictEqual(em['SAFFUL_NO_UPDATE'], undefined, 'the first account updates the shared files');
+  assert.strictEqual(es.SESSION_ID, '5AFFUL-AAAA-BBBB-CCCC');
   assert.strictEqual(es.NUMBER, '', 'the number of main is never handed to shop');
-  assert.strictEqual(es.TURBOFEX_NO_UPDATE, '1');
+  assert.strictEqual(es['SAFFUL_NO_UPDATE'], '1');
   assert.strictEqual(es.BOT_PREFIX, '!');
   assert.strictEqual(es.TIMEZONE, 'Africa/Lagos');
-  assert.strictEqual(es.TURBOFEX_DATA, shop.dataDir);
+  assert.strictEqual(es.SAFFUL_DATA, shop.dataDir);
   accounts.prepare(shop);
   assert.ok(fs.existsSync(shop.sessionIdFile), 'every account gets its own session_id.txt, ready to paste in');
   assert.ok(fs.existsSync(shop.sessionDir));
@@ -62,8 +62,8 @@ test('v1.3.3: accounts from the ACCOUNTS variable, and a broken accounts.json is
 test('v1.3.3: config.env never gives an extra account the login of the main one', () => {
   const root = tmp();
   const file = path.join(root, 'config.env');
-  fs.writeFileSync(file, 'SESSION_ID=TFX-MAIN-MAIN-MAIN\nNUMBER=27800000001\nTIMEZONE=Africa/Lagos\n');
-  const env = { TURBOFEX_ISOLATED: '1', SESSION_ID: '', NUMBER: '' };
+  fs.writeFileSync(file, 'SESSION_ID=5AFFUL-MAIN-MAIN-MAIN\nNUMBER=27800000001\nTIMEZONE=Africa/Lagos\n');
+  const env = { SAFFUL_ISOLATED: '1', SESSION_ID: '', NUMBER: '' };
   envfile.load(file, env);
   assert.strictEqual(env.SESSION_ID, '');
   assert.strictEqual(env.NUMBER, '');
@@ -72,7 +72,7 @@ test('v1.3.3: config.env never gives an extra account the login of the main one'
 });
 
 test('v1.3.3: Termux sets PREFIX to a folder path; the bot ignores it and BOT_PREFIX / config.env still work', () => {
-  const run = (env) => require('child_process').execFileSync(process.execPath, ['-e', "console.log(require('./config').prefix)"], { cwd: ROOT, env: { PATH: process.env.PATH, TURBOFEX_DATA: process.env.TURBOFEX_DATA, ...env } }).toString().trim();
+  const run = (env) => require('child_process').execFileSync(process.execPath, ['-e', "console.log(require('./config').prefix)"], { cwd: ROOT, env: { PATH: process.env.PATH, SAFFUL_DATA: process.env.SAFFUL_DATA, ...env } }).toString().trim();
   assert.strictEqual(run({ PREFIX: '/data/data/com.termux/files/usr' }), '.');
   assert.strictEqual(run({ PREFIX: '/data/data/com.termux/files/usr', BOT_PREFIX: '!' }), '!');
   assert.strictEqual(run({ PREFIX: '#' }), '#');
@@ -88,10 +88,10 @@ test('v1.3.3: Termux sets PREFIX to a folder path; the bot ignores it and BOT_PR
 test('v1.3.3: the status page for hosts that need an open port', async () => {
   assert.strictEqual(hostport.start({ port: '' }), null, 'no PORT: nothing is opened');
   assert.strictEqual(hostport.start({ port: 'abc' }), null);
-  const server = hostport.start({ port: 38417, info: () => ({ bot: 'TurboFex', accounts: 2 }) });
+  const server = hostport.start({ port: 38417, info: () => ({ bot: 'SAFFUL', accounts: 2 }) });
   await new Promise((r) => setTimeout(r, 200));
   const body = await new Promise((resolve, reject) => http.get('http://127.0.0.1:38417/', (res) => { let d = ''; res.on('data', (c) => (d += c)); res.on('end', () => resolve(d)); }).on('error', reject));
-  assert.deepStrictEqual(JSON.parse(body), { status: 'running', bot: 'TurboFex', accounts: 2 });
+  assert.deepStrictEqual(JSON.parse(body), { status: 'running', bot: 'SAFFUL', accounts: 2 });
   server.close();
 });
 
@@ -107,18 +107,18 @@ test('v1.3.3: the launcher runs every account as its own process and restarts al
 const fs = require('fs');
 exports.start = async () => {
   const n = process.env.ACCOUNT_NAME;
-  const marker = process.env.TURBOFEX_DATA + '/runs.txt';
-  fs.mkdirSync(process.env.TURBOFEX_DATA, { recursive: true });
+  const marker = process.env.SAFFUL_DATA + '/runs.txt';
+  fs.mkdirSync(process.env.SAFFUL_DATA, { recursive: true });
   const runs = (fs.existsSync(marker) ? Number(fs.readFileSync(marker, 'utf8')) : 0) + 1;
   fs.writeFileSync(marker, String(runs));
-  console.log('HELLO ' + n + ' run ' + runs + ' noupdate=' + (process.env.TURBOFEX_NO_UPDATE || '0') + ' session=' + process.env.SESSION_DIR.split('/').slice(-2).join('/'));
+  console.log('HELLO ' + n + ' run ' + runs + ' noupdate=' + (process.env.SAFFUL_NO_UPDATE || '0') + ' session=' + process.env.SESSION_DIR.split('/').slice(-2).join('/'));
   if (n === 'two' && runs === 1) setTimeout(() => process.exit(42), 800); // asks for a restart (an update)
   else setInterval(() => {}, 1000);
   process.on('SIGTERM', () => process.exit(0));
 };
 `);
   fs.writeFileSync(path.join(dir, 'accounts.json'), JSON.stringify(['main', 'two']));
-  const child = spawn(process.execPath, ['index.js'], { cwd: dir, env: { PATH: process.env.PATH, TURBOFEX_DATA: '' } });
+  const child = spawn(process.execPath, ['index.js'], { cwd: dir, env: { PATH: process.env.PATH, SAFFUL_DATA: '' } });
   let out = '';
   child.stdout.on('data', (d) => (out += d));
   child.stderr.on('data', (d) => (out += d));

@@ -41,7 +41,7 @@ test('the menu header is a framed box with one ◈ detail per line, the categori
   const out = [];
   await menu.run({ reply: async (t) => out.push(t), commandList: all(), prefix: '.', args: [], isOwner: false, isAdmin: false, timing: { receivedAt: Date.now() } });
   const text = out[0];
-  assert.match(text, /^┏━━─『 TURBOFEX 』─━━\n┃ ◈ User: Member\n┃ ◈ Prefix: \[ \. \]\n┃ ◈ Mode: \w+\n┃ ◈ Commands: \d+\n┃ ◈ Version: \[ \d+\.\d+\.\d+ \]\n┃ ◈ Speed: \d+ ms\n┃ ◈ Uptime: [^\n]+\n┃\n┃\n┗━━━━━━━━━━━━─···\n\n┏/);
+  assert.match(text, /^┏━━─『 5AFFUL V6 』─━━\n┃ ◈ User: Member\n┃ ◈ Prefix: \[ \. \]\n┃ ◈ Mode: \w+\n┃ ◈ Commands: \d+\n┃ ◈ Version: \[ \d+\.\d+\.\d+ \]\n┃ ◈ Speed: \d+ ms\n┃ ◈ Uptime: [^\n]+\n┃\n┃\n┗━━━━━━━━━━━━─···\n\n┏/);
   assert.ok(!/WhatsApp Assistant/.test(text) && !/Platform|Usage|RAM/.test(text), 'no subtitle; platform and memory are for the owner only');
   assert.ok(!text.includes('```'), 'no code block (WhatsApp pads it with empty space)');
   const lines = text.split('\n');

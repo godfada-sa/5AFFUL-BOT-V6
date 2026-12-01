@@ -173,5 +173,5 @@ test('v1.3.0: the seen list spaces its writes by the cost of the last save, and 
   assert.strictEqual(seen.check('a@g.us', 'v130-1'), false);
   assert.strictEqual(seen.check('a@g.us', 'v130-1'), true);
   seen.saveNow();
-  assert.ok(require('fs').readFileSync(require('path').join(process.env.TURBOFEX_DATA, 'seen.json'), 'utf8').includes('v130-1'));
+  assert.ok(require('fs').readFileSync(require('path').join(process.env.SAFFUL_DATA, 'seen.json'), 'utf8').includes('v130-1'));
 });

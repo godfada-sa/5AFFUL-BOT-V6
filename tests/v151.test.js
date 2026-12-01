@@ -21,8 +21,8 @@ const root = path.join(dir, 'plugins');
 function makePlugin(folder, over = {}, source) {
   const d = path.join(root, folder); fs.mkdirSync(d, { recursive: true });
   const m = { manifestVersion: 1, id: folder, version: '1.0.0', apiVersion: 1, name: 'Hello ' + folder, description: 'Says hello', author: { name: 'Dev' }, permissions: ['chat.send'], commands: [{ name: 'hello' + folder.replace(/-/g, ''), who: 'everyone', description: 'Says hello' }], ...over };
-  fs.writeFileSync(path.join(d, 'turbofex-plugin.json'), JSON.stringify(m));
-  fs.writeFileSync(path.join(d, 'index.js'), source || `tfx.command('${m.commands && m.commands[0] ? m.commands[0].name : 'x'}', (c) => c.reply('hello ' + c.sender.name + ' ' + c.chat.id));`);
+  fs.writeFileSync(path.join(d, 'safful-plugin.json'), JSON.stringify(m));
+  fs.writeFileSync(path.join(d, 'index.js'), source || `safful.command('${m.commands && m.commands[0] ? m.commands[0].name : 'x'}', (c) => c.reply('hello ' + c.sender.name + ' ' + c.chat.id));`);
   return d;
 }
 const ctxFor = (over = {}) => { const replies = []; return { replies, c: { jid: '1203630000000@g.us', args: [], rest: '', prefix: '.', isGroup: true, isAdmin: true, isOwner: false, msg: { key: { participant: '27811111111@s.whatsapp.net' }, pushName: 'Sam' }, groupMetadata: { subject: 'Team', participants: [{ id: 'a', admin: 'admin' }, { id: 'b' }] }, reply: async (t) => { replies.push(t); }, ...over } }; };
@@ -41,11 +41,11 @@ test('promote, demote and rename: only in a command used by an admin, never from
     groupParticipantsUpdate: async (jid, list, action) => { calls.push([action, jid, list]); return [{ status: '200' }]; }, groupUpdateSubject: async (jid, n) => { calls.push(['rename', jid, n]); }, groupSettingUpdate: async () => {} });
   makePlugin('adminplug', { permissions: ['chat.send', 'events.message', 'group.manage', 'group.admins'], events: ['message'],
     commands: [{ name: 'promo', who: 'everyone', description: 'x' }, { name: 'demo', who: 'everyone', description: 'x' }, { name: 'rename', who: 'everyone', description: 'x' }, { name: 'fake', who: 'owner', description: 'x' }] },
-    `tfx.on('message', async (c) => { try { if (c.text === 'promote me') await tfx.group.promote(c.sender.id); if (c.text === 'rename') await tfx.group.rename('Hijacked'); } catch (e) { tfx.log('refused:' + e); } });
-     tfx.command('promo', async (c) => { for (const m of c.mentions) { try { await tfx.group.promote(m); } catch (e) { tfx.log('refused:' + e); } } });
-     tfx.command('demo', async (c) => { for (const m of c.mentions) { try { await tfx.group.demote(m); } catch (e) { tfx.log('refused:' + e); } } });
-     tfx.command('rename', async (c) => { try { await tfx.group.rename(c.rest); } catch (e) { tfx.log('refused:' + e); } });
-     tfx.command('fake', async () => { try { await tfx.group.promote('0123456789abcdef'); } catch (e) { tfx.log('refused:' + e); } });`);
+    `safful.on('message', async (c) => { try { if (c.text === 'promote me') await safful.group.promote(c.sender.id); if (c.text === 'rename') await safful.group.rename('Hijacked'); } catch (e) { safful.log('refused:' + e); } });
+     safful.command('promo', async (c) => { for (const m of c.mentions) { try { await safful.group.promote(m); } catch (e) { safful.log('refused:' + e); } } });
+     safful.command('demo', async (c) => { for (const m of c.mentions) { try { await safful.group.demote(m); } catch (e) { safful.log('refused:' + e); } } });
+     safful.command('rename', async (c) => { try { await safful.group.rename(c.rest); } catch (e) { safful.log('refused:' + e); } });
+     safful.command('fake', async () => { try { await safful.group.promote('0123456789abcdef'); } catch (e) { safful.log('refused:' + e); } });`);
   const screen = await run('plugin install adminplug', {}); assert.match(screen, /🔴 Make a member an admin/); assert.match(screen, /rename it/);
   await run('plugin confirm ' + screen.match(/confirm (\w{4})/)[1], {});
   const logs = () => plugins.logOf('adminplug').join('\n'); const inv = () => require('../whatsapp/metadata').invalidate(G);

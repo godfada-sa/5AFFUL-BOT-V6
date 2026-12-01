@@ -3,11 +3,9 @@
 // every call in a sealed sandbox (see host.js). Light on purpose: nothing heavy is loaded while plugins are off.
 const fs = require('node:fs');
 const path = require('node:path');
-const stats = require('./stats');
 const crypto = require('node:crypto');
 const manifestLib = require('./manifest');
 const state = require('./state');
-const registry = require('./registry');
 
 const MIN_NODE = 22;
 const CONFIRM_MS = 5 * 60 * 1000;
@@ -16,7 +14,7 @@ const botVersion = () => { try { return require('../../package.json').version; }
 let commands = null; let commandList = null; let sock = null;
 let status = { state: 'off', reason: '' }; // off | unsupported | failed | ready
 let selftested = false;
-let revTimer = null;
+let notesTimer = null;
 const loaded = new Map(); // plugin id -> { manifest, source, cmds: [command objects] }
 const hosts = new Map();
 const timers = new Map();
@@ -53,20 +51,16 @@ async function start(s) {
   dropSample(); // the old Hello test plugin is removed from bots that still have it
   for (const [id, rec] of Object.entries(state.open().data.installed)) if (rec.enabled && !loaded.has(id)) activate(id, rec);
   startTimers(); try { purgeOldNotes(); } catch (e) { /* never stops the bot */ }
-  if (!revTimer) { revTimer = setInterval(() => { checkWithdrawn(); setTimeout(() => checkUpdates(), Math.floor(Math.random() * 600000)).unref(); try { purgeOldNotes(); } catch (e) { /* ignore */ } }, 6 * 3600 * 1000); if (revTimer.unref) revTimer.unref(); }
-  setTimeout(() => checkWithdrawn(), 15000).unref(); scheduleStats();
-  if (!wdTimer) { wdTimer = setInterval(() => checkWithdrawn(), 10 * 60 * 1000); if (wdTimer.unref) wdTimer.unref(); }
-  setTimeout(() => checkUpdates(), 60000 + Math.floor(Math.random() * 300000)).unref();
+  if (!notesTimer) { notesTimer = setInterval(() => { try { purgeOldNotes(); } catch (e) { /* ignore */ } }, 6 * 3600 * 1000); if (notesTimer.unref) notesTimer.unref(); }
   return status;
 }
-// the Hello sample was only a test: if a bot still has it (and it did not come from the store), it is removed once
+// the Hello sample was only a test: if a bot still has it, it is removed once
 function dropSample() {
-  try { const rec = state.open().data.installed['hello-plugin']; if (rec && !rec.store) { const f = findFolder('hello-plugin'); remove('hello-plugin'); if (f) fs.rmSync(f, { recursive: true, force: true }); } } catch (e) { /* never stops the bot */ }
+  try { const rec = state.open().data.installed['hello-plugin']; if (rec) { const f = findFolder('hello-plugin'); remove('hello-plugin'); if (f) fs.rmSync(f, { recursive: true, force: true }); } } catch (e) { /* never stops the bot */ }
 }
 function stop() {
-  if (statsTimer) { clearTimeout(statsTimer); statsTimer = null; }
-  if (wdTimer) { clearInterval(wdTimer); wdTimer = null; }
-  if (revTimer) { clearInterval(revTimer); revTimer = null; } for (const t of timers.values()) clearInterval(t); timers.clear(); for (const h of hosts.values()) h.stop(); hosts.clear(); }
+  if (notesTimer) { clearInterval(notesTimer); notesTimer = null; }
+  for (const t of timers.values()) clearInterval(t); timers.clear(); for (const h of hosts.values()) h.stop(); hosts.clear(); }
 async function turnOn() { return start(sock); }
 function turnOff() { // only stops the plugins (used when the bot shuts down and in tests); nothing is saved, plugins start again by themselves
   stop(); for (const id of [...loaded.keys()]) deactivate(id);
@@ -75,21 +69,9 @@ function turnOff() { // only stops the plugins (used when the bot shuts down and
 const isRunning = () => status.state === 'ready';
 
 // ---------------------------------------------------------------- commands
-// the files in the plugin folder are not the ones the owner approved (for example a store update was fetched but never confirmed):
-// put back the saved copy of the approved version, if there is one
-function healFromPrevious(id, rec) {
-  try {
-    if (!rec.store) return false;
-    const src = path.join(state.previousDir(id), rec.store.version);
-    const v = manifestLib.validate(src, { botVersion: botVersion(), taken: builtinNames() });
-    if (!v.ok || v.entrySha !== rec.sha) return false;
-    const to = path.join(state.dir(), id); fs.rmSync(to, { recursive: true, force: true }); fs.cpSync(src, to, { recursive: true }); return true;
-  } catch (e) { return false; }
-}
 function activate(id, rec) {
   if (loaded.has(id)) deactivate(id); // enabling a plugin that already runs must never register its commands a second time
-  let v = manifestLib.validate(findFolder(id) || '/nonexistent', { botVersion: botVersion(), taken: builtinNames() });
-  if ((!v.ok || v.entrySha !== rec.sha) && healFromPrevious(id, rec)) v = manifestLib.validate(findFolder(id) || '/nonexistent', { botVersion: botVersion(), taken: builtinNames() });
+  const v = manifestLib.validate(findFolder(id) || '/nonexistent', { botVersion: botVersion(), taken: builtinNames() });
   if (!v.ok || v.entrySha !== rec.sha) { rec.enabled = false; rec.reason = 'its files changed'; state.open().touch(); return false; }
   for (const c of v.manifest.commands) for (const n of [c.name, ...c.aliases]) { const o = commands.get(n); if (o && o.pluginId !== id) { rec.enabled = false; rec.reason = 'a command name is already used'; state.open().touch(); return false; } }
   const cmds = v.manifest.commands.map((c) => standIn(id, v.manifest, c));
@@ -152,13 +134,7 @@ function getHost(id) {
   return h;
 }
 function onDisabled(id, why) {
-  if (why !== 'withdrawn') { try { stats.bumpError(id); } catch (e) { /* statistics never stop the bot */ } }
   const rec = state.open().data.installed[id]; const l = loaded.get(id); const name = l ? l.manifest.name : id;
-  // a new version that keeps failing within a day of its update: return to the version before (the same rule as three faults in ten minutes)
-  if (why !== 'withdrawn' && rec && rec.previous && Date.now() - (rec.installedAt || 0) < 86400000) {
-    const bad = rec.version; const r = rollback(id);
-    if (r.ok) { tellOwner(`⚠️ *${name} ${bad} kept failing, so I went back to ${r.to}.*\n▸ *Reason:* it ${plainWhy(why)}.\n▸ _That version will not be installed automatically again._`); return; }
-  }
   if (rec) { rec.enabled = false; rec.reason = plainWhy(why); state.open().touch(); }
   deactivate(id);
   if (sock) {
@@ -183,7 +159,6 @@ function plainCtx(id, c, extra) {
 }
 async function invoke(id, kind, name, c) {
   const p = c.prefix || prefixOf();
-  checkSoon(); // has the store withdrawn it? (never waits)
   if (!isRunning() || !loaded.has(id)) return c.reply('⚠️ *This command is not available right now.*\n▸ _Please try again in a little while._');
   try {
     const { ctx, extra } = plainCtx(id, c);
@@ -319,7 +294,6 @@ async function ownerTagged(s, jid, mentioned) {
 const evPending = new Map();
 function emit(event, info) {
   if (!isRunning() || !info || !info.jid || !String(info.jid).endsWith('@g.us')) return;
-  checkSoon();
   for (const [id, l] of loaded) {
     if (!l.manifest.events.includes(event) || denied(id, info.jid)) continue;
     const t = Date.now(); const recent = (evTimes.get(id) || []).filter((x) => t - x < 10000);
@@ -349,7 +323,15 @@ function startTimers() {
 }
 
 // ---------------------------------------------------------------- finding, installing, removing
-function findFolder(id) { for (const f of state.folders()) { try { const m = JSON.parse(fs.readFileSync(f + '/turbofex-plugin.json', 'utf8')); if (m && m.id === id) return f; } catch (e) { /* not a plugin */ } } return null; }
+const manifestPathOf = (folder) => {
+  for (const name of ['safful-plugin.json']) {
+    const p = folder + '/' + name;
+    if (fs.existsSync(p)) return p;
+  }
+  return folder + '/safful-plugin.json';
+};
+
+function findFolder(id) { for (const f of state.folders()) { try { const m = JSON.parse(fs.readFileSync(manifestPathOf(f), 'utf8')); if (m && m.id === id) return f; } catch (e) { /* not a plugin */ } } return null; }
 function available() { // plugin folders found in data/plugins
   const seen = new Set(); const out = [];
   for (const f of state.folders()) {
@@ -399,142 +381,18 @@ function confirm(code) { // step 2: the owner confirmed
   const d = state.open().data; const old = d.installed[p.id];
   deactivate(p.id);
   if (d.removed) delete d.removed[p.id];
-  d.installed[p.id] = { version: v.manifest.version, sha: v.entrySha, enabled: true, grants: v.manifest.permissions.slice(), allowOnly: old ? old.allowOnly : null, blocked: old ? old.blocked : [], installedAt: Date.now(), ...(registry.storeVersionOf(p.folder) ? { store: { version: registry.storeVersionOf(p.folder) } } : {}) };
+  d.installed[p.id] = { version: v.manifest.version, sha: v.entrySha, enabled: true, grants: v.manifest.permissions.slice(), allowOnly: old ? old.allowOnly : null, blocked: old ? old.blocked : [], installedAt: Date.now() };
   const cur = d.installed[p.id];
-  if (old && old.updateMode) cur.updateMode = old.updateMode;
-  if (old && old.settings) cur.settings = old.settings;   // the owner's settings survive an update (a value that no longer fits is ignored when read)   // the owner's update choice survives an update
-  if (old && old.store && cur.store && cur.store.version !== old.store.version && fs.existsSync(path.join(state.previousDir(p.id), old.store.version))) {
-    cur.previous = { version: old.version, sha: old.sha, grants: (old.grants || []).slice(), store: { version: old.store.version } };   // the version the owner had approved before: one command back
-  }
-  try { // only the running version and the one before it are kept
-    const keepV = new Set([cur.store && cur.store.version, cur.previous && cur.previous.store.version]);
-    for (const n of fs.readdirSync(state.previousDir(p.id))) if (!keepV.has(n)) fs.rmSync(path.join(state.previousDir(p.id), n), { recursive: true, force: true });
-  } catch (e) { /* nothing saved yet */ }
+  if (old && old.settings) cur.settings = old.settings;   // the owner's settings survive an update (a value that no longer fits is ignored when read)
   state.open().touch();
   if (isRunning()) { if (!activate(p.id, d.installed[p.id])) return { ok: false, why: 'changed' }; startTimers(); }
   return { ok: true, manifest: v.manifest, update: !!old };
-}
-// the store (see registry.js)
-async function prepareStore(id) {
-  const f = await registry.fetchPlugin(id);
-  if (!f.ok) return f;
-  return prepare(id);
 }
 async function prepareTest(code, fetchImpl) {
   const f = await require('./testcode').fetchTest(code, builtinNames(), fetchImpl);
   if (!f.ok) return f;
   const r = prepare(f.id); if (!r.ok) return r;
   return { ...r, test: true, developer: f.developer };
-}
-async function storeList(text) { return registry.list(await registry.getIndex(), text); }
-async function storeInfo(id) {
-  const index = await registry.getIndex(); const p = index.plugins[id]; const v = registry.latestOf(index, id);
-  if (!p || !v) return null;
-  const e = p.versions[v];
-  return { id, name: p.name, description: p.description, author: p.author, version: v, permissions: e.permissions || [], domains: e.domains || [] };
-}
-async function storeCollections() {
-  const index = await registry.getIndex();
-  return registry.collectionsOf(index).map((c) => ({ ...c, available: c.plugins.filter((id) => registry.latestOf(index, id)).length }));
-}
-async function storeCollection(id) {
-  const index = await registry.getIndex(); const c = registry.collectionsOf(index).find((x) => x.id === id); if (!c) return null;
-  const installed = state.open().data.installed;
-  const items = c.plugins.map((pid) => {
-    const p = index.plugins[pid], v = registry.latestOf(index, pid), rec = installed[pid];
-    const st = !v ? 'unavailable' : !rec ? 'new' : (rec.store && registry.semverCmp(v, rec.store.version) > 0) ? 'update' : 'installed';
-    return { id: pid, name: p ? p.name : pid, version: v, state: st };
-  });
-  return { ...c, items };
-}
-// "install the whole set": every plugin goes through the normal two-step approval on its own, so the owner still sees what each one asks for
-async function prepareBundle(id) {
-  const c = await storeCollection(id); if (!c) return { ok: false, why: 'unknown' };
-  const results = [];
-  for (const it of c.items) {
-    if (it.state === 'unavailable' || it.state === 'installed') { results.push({ id: it.id, name: it.name, skipped: it.state }); continue; }
-    results.push({ id: it.id, name: it.name, r: await prepareStore(it.id) });
-  }
-  return { ok: true, collection: c, results };
-}
-async function updatesAvailable() {
-  const index = await registry.getIndex(true); const out = [];
-  for (const [id, rec] of Object.entries(state.open().data.installed)) {
-    if (!rec.store) continue; const v = registry.latestOf(index, id);
-    if (v && registry.semverCmp(v, rec.store.version) > 0) out.push({ id, from: rec.store.version, to: v });
-  }
-  return out;
-}
-// A plugin the store withdrew (for safety) is switched off on this bot and the owner is told. If the store cannot be reached, nothing changes.
-// A plugin the owner of the store withdraws is REMOVED from every bot that has it (not only switched off).
-// A bot cannot be told from outside, so it asks: every 10 minutes, and also when a plugin is used (at most once every 5 minutes).
-let wdBusy = false; let wdLast = 0; let wdTimer = null;
-async function checkWithdrawn() {
-  if (wdBusy) return; wdBusy = true; wdLast = Date.now();
-  try {
-    if (!isRunning() || !registry.configured()) return;
-    const index = await registry.getIndex(true);
-    for (const [id, rec] of Object.entries(state.open().data.installed)) if (rec.store && registry.isRevoked(index, id, rec.store.version)) removeWithdrawn(id);
-    await syncPreinstalled(index);
-  } catch (e) { /* offline or no store: keep running */ } finally { wdBusy = false; }
-}
-const checkSoon = () => { if (!wdBusy && Date.now() - wdLast > 5 * 60 * 1000) checkWithdrawn(); };
-function removeWithdrawn(id, text) {
-  const l = loaded.get(id); const name = l ? l.manifest.name : id; const folder = findFolder(id);
-  if (!remove(id, true)) return false;
-  try { if (folder) fs.rmSync(folder, { recursive: true, force: true }); } catch (e) { /* the plugin is already off */ }
-  try { fs.rmSync(state.previousDir(id), { recursive: true, force: true }); } catch (e) { /* nothing saved */ }
-  tellOwner(text ? text(name) : `🚫 *${name} was removed from the plugin store, so I removed it from your bot.*\n▸ _Its commands are gone from the menu._`);
-  return true;
-}
-
-
-
-// ---------------------------------------------------------------- preinstalled plugins (chosen in the signed store index)
-// What a bot has to do, decided from the signed list and what is installed. Nothing here touches the disk or the network.
-function planPreinstall(index, installed) {
-  const list = registry.preinstallOf(index); const plan = { install: [], adopt: [], remove: [] };
-  if (!list) return plan; // an older store without the list: change nothing
-  for (const { id, mode } of list) {
-    if (!registry.latestOf(index, id)) continue; // not available (withdrawn): the withdrawal check deals with it
-    const rec = installed[id];
-    if (!rec) plan.install.push({ id, mode });
-    else if (rec.preinstalled || rec.store) plan.adopt.push({ id, mode }); // already here: follow the mode, keep it up to date
-    // a plugin of the owner with the same name that did not come from the store is left alone
-  }
-  for (const [id, rec] of Object.entries(installed)) if (rec.preinstalled && !list.some((x) => x.id === id)) plan.remove.push(id);
-  return plan;
-}
-const preTold = new Set();
-// one plugin is fetched, checked and installed without the owner pressing confirm (the signed store chose it)
-async function installPreinstalled(id, mode, index) {
-  const old = state.open().data.installed[id];
-  const latest = registry.latestOf(index, id); if (!latest) return false;
-  if (old && old.store && registry.semverCmp(latest, old.store.version) <= 0 && old.preinstalled && old.preinstalled.mode === mode) return false;
-  if (!old || !old.store || registry.semverCmp(latest, old.store.version) > 0) {
-    const f = await registry.fetchPlugin(id, latest); if (!f.ok) return false;
-    const pr = prepare(id);
-    if (!pr.ok) { if (pr.why !== 'same' && !preTold.has(id)) { preTold.add(id); tellOwner(`⚠️ *The bot wanted to add the plugin ${id}, but could not.*\n▸ _${pr.why === 'invalid' ? 'It cannot be used on this bot.' : 'A command name is already used by another plugin.'}_`); } if (!old) return false; }
-    else { const c = confirm(pr.code); if (!c.ok) return false; }
-  }
-  const rec = state.open().data.installed[id]; if (!rec) return false;
-  const first = !old || !old.preinstalled;
-  if (old) { if (old.category) rec.category = old.category; if (old.updateMode) rec.updateMode = old.updateMode; }
-  rec.preinstalled = { mode, at: (old && old.preinstalled && old.preinstalled.at) || Date.now() };
-  if (mode === 'install') { if (first && !(old && old.enabled && old.store)) { rec.enabled = false; deactivate(id); } else if (old) { rec.enabled = !!old.enabled; if (!rec.enabled) deactivate(id); } }
-  else if (!rec.enabled && !rec.reason) { rec.enabled = true; if (isRunning()) activate(id, rec); }
-  state.open().touch();
-  const l = loaded.get(id); const name = l ? l.manifest.name : id;
-  if (first) tellOwner(mode === 'activate'
-    ? `🧩 *The bot added the plugin ${name} to your bot, and it is on.*\n▸ _It comes with the bot and cannot be removed._`
-    : `🧩 *The bot added the plugin ${name} to your bot. It is off for now.*\n▸ *Turn it on:* \`${prefixOf()}plugin enable ${id}\`\n▸ _It comes with the bot and cannot be removed._`);
-  return true;
-}
-async function syncPreinstalled(index) {
-  const d = state.open().data; const plan = planPreinstall(index, d.installed);
-  for (const id of plan.remove) removeWithdrawn(id, (name) => `🚫 *The plugin ${name} is no longer sent with the bot, so I removed it.*\n▸ _You can still install it yourself from the plugin store, if it is there._`);
-  for (const x of [...plan.install, ...plan.adopt]) { try { await installPreinstalled(x.id, x.mode, index); } catch (e) { /* the next check tries again */ } }
-  if (plan.install.length || plan.adopt.length) { try { startTimers(); } catch (e) { /* ignore */ } }
 }
 
 // ---------------------------------------------------------------- settings (typed options the owner changes with `.plugin set`)
@@ -579,86 +437,12 @@ function setSetting(id, key, raw, jid, isGroup) {
 }
 
 
-// ---------------------------------------------------------------- anonymous statistics (opt-in)
-const statsStatus = () => stats.status();
-async function setStats(on, fetchImpl) {
-  if (on) { stats.setOn(true); const t = setTimeout(() => reportStats(), 60000 + Math.floor(Math.random() * 540000)); if (t.unref) t.unref(); return stats.status(); }
-  stats.setOn(false); await stats.forget(fetchImpl); return stats.status();
-}
-async function ratePlugin(id, stars, fetchImpl) {
-  try {
-    const rec = state.open().data.installed[id];
-    if (!rec || !rec.store) return { ok: false, why: 'unknown' };
-    if (!Number.isInteger(stars) || stars < 1 || stars > 5) return { ok: false, why: 'stars' };
-    return await stats.rate(id, stars, fetchImpl);
-  } catch (e) { return { ok: false, why: 'site' }; }
-}
-async function reportStats(fetchImpl) {
-  try {
-    if (!stats.status().on) return { ok: false, why: 'off' };
-    const list = Object.entries(state.open().data.installed).filter(([, r]) => r.store).map(([id, r]) => ({ id, version: r.store.version, enabled: !!r.enabled }));
-    return await stats.report(list, botVersion(), fetchImpl);
-  } catch (e) { return { ok: false, why: 'site' }; }
-}
-let statsTimer = null;
-function scheduleStats() {   // about once a day, never at the same minute for every bot
-  if (statsTimer) return;
-  const next = () => { statsTimer = setTimeout(async () => { statsTimer = null; try { const s = stats.status(); if (s.on && Date.now() - s.last > 20 * 3600 * 1000) await reportStats(); } catch (e) { /* ignore */ } next(); }, (6 + Math.random() * 6) * 3600 * 1000); if (statsTimer.unref) statsTimer.unref(); };
-  const first = setTimeout(async () => { try { const s = stats.status(); if (s.on && Date.now() - s.last > 20 * 3600 * 1000) await reportStats(); } catch (e) { /* ignore */ } }, 120000 + Math.floor(Math.random() * 600000)); if (first.unref) first.unref();
-  next();
-}
-
-// ---------------------------------------------------------------- update modes and rollback
-const MODES = ['notify', 'automatic', 'manual'];
+// ---------------------------------------------------------------- on and off
 function tellOwner(text) { try { if (sock) Promise.resolve(sock.sendMessage(require('../../whatsapp/owner').ownerChat(sock), { text })).catch(() => {}); } catch (e) { /* never stops the bot */ } }
-function setUpdateMode(id, mode) {
-  const rec = state.open().data.installed[id]; mode = String(mode || '').toLowerCase();
-  if (!rec || !rec.store) return { ok: false, why: 'nostore' };
-  if (!MODES.includes(mode)) return { ok: false, why: 'mode' };
-  rec.updateMode = mode; state.open().touch(); return { ok: true, mode };
-}
-// go back to the version the owner had before the last update. The old version was approved by the owner already, so nothing new is asked.
-function rollback(id) {
-  const d = state.open().data; const rec = d.installed[id];
-  if (!rec || !rec.previous) return { ok: false, why: 'none' };
-  const pv = rec.previous; const src = path.join(state.previousDir(id), pv.store.version);
-  const v = manifestLib.validate(src, { botVersion: botVersion(), taken: builtinNames() });
-  if (!v.ok || v.entrySha !== pv.sha) return { ok: false, why: 'changed' };
-  const to = path.join(state.dir(), id); const from = rec.version; const failed = rec.store && rec.store.version;
-  deactivate(id);
-  try { fs.rmSync(to, { recursive: true, force: true }); fs.cpSync(src, to, { recursive: true }); } catch (e) { return { ok: false, why: 'changed' }; }
-  d.installed[id] = { ...rec, version: pv.version, sha: pv.sha, grants: pv.grants.slice(), store: { version: pv.store.version }, enabled: true, reason: '', previous: null, skip: failed, installedAt: Date.now() };
-  state.open().touch();
-  if (isRunning()) { if (!activate(id, d.installed[id])) { d.installed[id].enabled = false; d.installed[id].reason = 'a command name is already used'; state.open().touch(); return { ok: false, why: 'changed' }; } startTimers(); }
-  return { ok: true, from, to: pv.version, name: v.manifest.name };
-}
-const sameSet = (a, b) => a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|');
-// Notify (default): tell the owner once about each new version. Automatic: install it by itself, but only when it asks for the very same permissions and websites. Manual: say nothing.
-async function checkUpdates() {
-  try {
-    if (!isRunning() || !registry.configured()) return;
-    const mine = Object.entries(state.open().data.installed).filter(([, r]) => r.store && !r.preinstalled && r.enabled && (r.updateMode || 'notify') !== 'manual'); if (!mine.length) return;
-    const index = await registry.getIndex(true);
-    for (const [id, rec] of mine) {
-      const v = registry.latestOf(index, id);
-      if (!v || registry.isRevoked(index, id, v) || registry.semverCmp(v, rec.store.version) <= 0) continue;
-      const e = index.plugins[id].versions[v] || {}; const l = loaded.get(id); const name = l ? l.manifest.name : id;
-      const same = sameSet(e.permissions || [], rec.grants || []) && sameSet(e.domains || [], (l && l.manifest.network && l.manifest.network.domains) || []);
-      if ((rec.updateMode || 'notify') === 'automatic' && same && rec.skip !== v) {
-        const from = rec.version; const f = await registry.fetchPlugin(id, v);
-        if (f.ok) { const pr = prepare(id); if (pr.ok) { const c = confirm(pr.code); if (c.ok) { tellOwner(`🧩 *${name} was updated automatically.*\n▸ *Version:* ${from} → ${c.manifest.version}\n▸ *Go back with:* \`${prefixOf()}plugin rollback ${id}\``); continue; } } }
-      }
-      if (rec.notified === v) continue; rec.notified = v; state.open().touch();
-      tellOwner(`🧩 *Update available for ${name}*\n▸ *Version:* ${rec.version} → ${v}\n${same ? '' : '▸ It asks for different permissions or websites, so only you can approve it.\n'}▸ *Update:* \`${prefixOf()}plugin update ${id}\``);
-    }
-  } catch (e) { /* offline or no store: nothing changes */ }
-}
 function setEnabled(id, on) {
   const d = state.open().data; const rec = d.installed[id]; if (!rec) return { ok: false, why: 'missing' };
-  if (!on && rec.preinstalled && rec.preinstalled.mode === 'activate') return { ok: false, why: 'locked' };
   if (!on) { rec.enabled = false; rec.reason = ''; deactivate(id); state.open().touch(); return { ok: true }; }
   if (!isRunning()) return { ok: false, why: 'off' };
-  if (rec.store && /withdrawn/.test(rec.reason || '')) return { ok: false, why: 'changed', reason: rec.reason };
   rec.enabled = true; delete rec.reason;
   if (!activate(id, rec)) return { ok: false, why: 'changed', reason: rec.reason };
   state.open().touch(); startTimers(); return { ok: true };
@@ -674,9 +458,8 @@ function setCategory(id, cat) {
   return { ok: true, category: now };
 }
 function categoryOf(id) { const l = loaded.get(id); const rec = state.used() ? state.open().data.installed[id] : null; return l ? require('../../whatsapp/categories').pluginCategory(l.manifest, rec && rec.category) : null; }
-function remove(id, force) {
+function remove(id) {
   const d = state.open().data; if (!d.installed[id]) return false;
-  if (d.installed[id].preinstalled && !force) return false; // a preinstalled plugin cannot be removed by the owner
   deactivate(id); delete d.installed[id];
   d.removed = d.removed || {}; d.removed[id] = Date.now();   // its saved notes are kept for 30 days in case the owner installs it again
   state.open().touch(); stores.delete(id); logs.delete(id); return true;
@@ -720,10 +503,10 @@ function doctor() {
   const d = state.used() ? state.open().data.installed : {}; const list = []; const listens = {};
   for (const [id, rec] of Object.entries(d)) {
     const l = loaded.get(id); const m = l && l.manifest; const bad = logOf(id).filter((x) => /failed|refused|too long/i.test(x)).length;
-    list.push({ id, name: m ? m.name : id, version: rec.version, enabled: !!rec.enabled, running: !!l, reason: rec.reason || null, fromStore: !!rec.store, preinstalled: rec.preinstalled ? rec.preinstalled.mode : null, bad, commands: m ? m.commands.map((c) => c.name) : [] });
+    list.push({ id, name: m ? m.name : id, version: rec.version, enabled: !!rec.enabled, running: !!l, reason: rec.reason || null, bad, commands: m ? m.commands.map((c) => c.name) : [] });
     if (l) for (const e of m.events || []) (listens[e] = listens[e] || []).push(m.name);
   }
   const overlaps = Object.entries(listens).filter(([, names]) => names.length > 1).map(([event, names]) => ({ event, names }));
   return { list, overlaps };
 }
-module.exports = { planPreinstall, _dropSample: () => dropSample(), ownerTagged, removeWithdrawn, doctor, setCategory, categoryOf, storeCollections, storeCollection, prepareBundle, prepareTest, ratePlugin, attach, start, stop, emit, prepareStore, storeList, storeInfo, updatesAvailable, checkWithdrawn, storeOpen: () => registry.configured(), turnOn, turnOff, isRunning, prepare, confirm, setEnabled, remove, purgeOldNotes, rollback, statsStatus, setStats, reportStats, setUpdateMode, settingsList, setSetting, settingsFor, checkUpdates, MODES, _onDisabled: (id, why) => onDisabled(id, why), groupRule, setOption, overview, logOf, MIN_NODE, _internals: { loaded, hosts, pending, plainCtx } };
+module.exports = { _dropSample: () => dropSample(), ownerTagged, doctor, setCategory, categoryOf, prepareTest, attach, start, stop, emit, turnOn, turnOff, isRunning, prepare, confirm, setEnabled, remove, purgeOldNotes, settingsList, setSetting, settingsFor, _onDisabled: (id, why) => onDisabled(id, why), groupRule, setOption, overview, logOf, MIN_NODE, _internals: { loaded, hosts, pending, plainCtx } };

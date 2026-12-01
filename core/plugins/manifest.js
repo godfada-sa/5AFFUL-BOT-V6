@@ -1,12 +1,20 @@
 'use strict';
-// Reads and checks a plugin's turbofex-plugin.json (manifest version 1, Plugin API 1, stage 1a). A plugin is a folder:
-//   turbofex-plugin.json   what the plugin is, which commands it adds, what it asks permission for
+// Reads and checks a plugin's manifest (version 1, Plugin API 1, stage 1a). A plugin is a folder:
+//   safful-plugin.json     what the plugin is, which commands it adds, what it asks permission for
 //   <entry file>           the plugin's JavaScript (one file, up to 1 MB)
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
 const API_VERSION = 1;
+const MANIFEST_NAMES = ['safful-plugin.json'];
+const manifestFile = (folder) => {
+  for (const name of MANIFEST_NAMES) {
+    const p = path.join(folder, name);
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+};
 const MAX_ENTRY_BYTES = 1024 * 1024;
 const PERMISSIONS = ['chat.send', 'storage', 'network', 'group.read', 'schedule', 'owner.notify', 'events.message', 'events.members', 'media.send', 'group.manage', 'chat.react', 'group.admins', 'media.convert', 'user.dm', 'group.members', 'media.read', 'group.invite'];
 const EVENTS = { message: 'events.message', 'member.join': 'events.members', 'member.leave': 'events.members', 'member.promote': 'events.members', 'member.demote': 'events.members' };
@@ -28,11 +36,13 @@ function validate(folder, { botVersion, taken } = {}) {
   const errors = [];
   const bad = (m) => errors.push(m);
   let raw;
-  try { raw = fs.readFileSync(path.join(folder, 'turbofex-plugin.json'), 'utf8'); } catch (e) { return { ok: false, errors: ['turbofex-plugin.json is missing'] }; }
-  if (raw.length > 64 * 1024) return { ok: false, errors: ['turbofex-plugin.json is too big'] };
+  const file = manifestFile(folder);
+  if (!file) return { ok: false, errors: ['safful-plugin.json is missing'] };
+  try { raw = fs.readFileSync(file, 'utf8'); } catch (e) { return { ok: false, errors: ['safful-plugin.json is missing'] }; }
+  if (raw.length > 64 * 1024) return { ok: false, errors: ['safful-plugin.json is too big'] };
   let m;
-  try { m = JSON.parse(raw); } catch (e) { return { ok: false, errors: ['turbofex-plugin.json is not valid JSON'] }; }
-  if (!m || typeof m !== 'object' || Array.isArray(m)) return { ok: false, errors: ['turbofex-plugin.json must be an object'] };
+  try { m = JSON.parse(raw); } catch (e) { return { ok: false, errors: ['safful-plugin.json is not valid JSON'] }; }
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return { ok: false, errors: ['safful-plugin.json must be an object'] };
 
   if (m.manifestVersion !== 1) bad('manifestVersion must be 1');
   if (typeof m.id !== 'string' || !reId.test(m.id)) bad('id must be 3-32 characters: lowercase letters, numbers and dashes');

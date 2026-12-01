@@ -4,10 +4,10 @@
 const { PluginHost } = require('./host');
 
 const SOURCE = `
-tfx.command('hello', async function (c) { await c.reply('hi ' + typeof process + typeof require + typeof globalThis.__hostSync); });
-tfx.on('message', async function (c) { await c.reply('ev:' + c.text); });
-tfx.command('spin', function () { while (true) {} });
-tfx.command('bomb', function () { var a = []; while (true) { a.push(new Array(100000).fill(1)); } });
+safful.command('hello', async function (c) { await c.reply('hi ' + typeof process + typeof require + typeof globalThis.__hostSync); });
+safful.on('message', async function (c) { await c.reply('ev:' + c.text); });
+safful.command('spin', function () { while (true) {} });
+safful.command('bomb', function () { var a = []; while (true) { a.push(new Array(100000).fill(1)); } });
 `;
 async function run() {
   const sent = [];

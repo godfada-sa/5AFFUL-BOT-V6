@@ -65,32 +65,32 @@ test('what the bot needs to install and run is not ignored or excluded', () => {
 
 test('the self-updater still removes old files with the public removed-files.txt (and still reads an old removed.txt)', () => {
   const { removeOldFiles } = require('../core/updater');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tfx-upd-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'safful-upd-'));
   try {
     const rootDir = path.join(dir, 'bot') + path.sep;
     fs.mkdirSync(path.join(rootDir, 'commands'), { recursive: true });
     fs.writeFileSync(path.join(rootDir, 'commands', 'old.js'), 'x');
     fs.writeFileSync(path.join(rootDir, 'commands', 'older.js'), 'y');
     fs.writeFileSync(path.join(rootDir, 'commands', 'keep.js'), 'z');
-    const entry = (name, text) => ({ entryName: `TurboFex-main/${name}`, isDirectory: false, getData: () => Buffer.from(text) });
+    const entry = (name, text) => ({ entryName: `SAFFUL-main/${name}`, isDirectory: false, getData: () => Buffer.from(text) });
     const entries = [entry('removed-files.txt', '# old\ncommands/old.js\ncommands/keep.js\n'), entry('removed.txt', 'commands/older.js\n'), entry('commands/keep.js', 'new')];
-    const removed = removeOldFiles(entries, 'TurboFex-main/', rootDir, path.join(dir, 'rb'));
+    const removed = removeOldFiles(entries, 'SAFFUL-main/', rootDir, path.join(dir, 'rb'));
     assert.deepStrictEqual(removed.sort(), ['commands/old.js', 'commands/older.js']);
     assert.ok(fs.existsSync(path.join(rootDir, 'commands', 'keep.js')), 'a file the update ships is never deleted');
     assert.ok(fs.existsSync(path.join(dir, 'rb', 'files', 'commands', 'old.js')), 'a copy is kept for the rollback');
-    assert.deepStrictEqual(removeOldFiles([entry('package.json', '{}')], 'TurboFex-main/', rootDir, path.join(dir, 'rb')), [], 'no list: nothing is removed');
+    assert.deepStrictEqual(removeOldFiles([entry('package.json', '{}')], 'SAFFUL-main/', rootDir, path.join(dir, 'rb')), [], 'no list: nothing is removed');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
 test('the whole Termux workflow: extract the ZIP, commit, push, build the release', { skip: canRun ? false : 'git, sh or unzip is not available here' }, () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tfx-flow-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'safful-flow-'));
   try {
     const zip = makeDevZip(dir);
     if (!zip) return; // "zip" is not installed here: the stage folder is used directly below
     const home = path.join(dir, 'home');
-    const repo = path.join(home, 'TurboFex');
+    const repo = path.join(home, 'SAFFUL');
     const remote = path.join(dir, 'github.git');
     fs.mkdirSync(repo, { recursive: true });
     assert.strictEqual(sh(dir, `git init -q --bare "${remote}"`).status, 0);
@@ -126,7 +126,7 @@ test('the whole Termux workflow: extract the ZIP, commit, push, build the releas
     for (const f of [...ALL_PRIVATE, 'docs/AGENTS.md']) assert.ok(!remoteFiles.includes(f), `${f} is not on GitHub`);
     assert.ok(remoteFiles.includes('index.js'));
     // 4) the release ZIP: checked, has no private file, has the files the bot needs
-    const out = path.join(home, 'TurboFex-hosting.zip');
+    const out = path.join(home, 'SAFFUL-hosting.zip');
     const rel = sh(repo, `sh tools/make-release.sh "${out}"`);
     assert.strictEqual(rel.status, 0, rel.stdout + rel.stderr);
     const listed = sh(dir, `unzip -Z1 "${out}"`).stdout.split('\n');

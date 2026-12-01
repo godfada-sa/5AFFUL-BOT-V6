@@ -21,8 +21,8 @@ const root = path.join(dir, 'plugins');
 function makePlugin(folder, over = {}, source) {
   const d = path.join(root, folder); fs.mkdirSync(d, { recursive: true });
   const m = { manifestVersion: 1, id: folder, version: '1.0.0', apiVersion: 1, name: 'Hello ' + folder, description: 'Says hello', author: { name: 'Dev' }, permissions: ['chat.send'], commands: [{ name: 'hello' + folder.replace(/-/g, ''), who: 'everyone', description: 'Says hello' }], ...over };
-  fs.writeFileSync(path.join(d, 'turbofex-plugin.json'), JSON.stringify(m));
-  fs.writeFileSync(path.join(d, 'index.js'), source || `tfx.command('${m.commands && m.commands[0] ? m.commands[0].name : 'x'}', (c) => c.reply('hello ' + c.sender.name + ' ' + c.chat.id));`);
+  fs.writeFileSync(path.join(d, 'safful-plugin.json'), JSON.stringify(m));
+  fs.writeFileSync(path.join(d, 'index.js'), source || `safful.command('${m.commands && m.commands[0] ? m.commands[0].name : 'x'}', (c) => c.reply('hello ' + c.sender.name + ' ' + c.chat.id));`);
   return d;
 }
 const ctxFor = (over = {}) => { const replies = []; return { replies, c: { jid: '1203630000000@g.us', args: [], rest: '', prefix: '.', isGroup: true, isAdmin: true, isOwner: false, msg: { key: { participant: '27811111111@s.whatsapp.net' }, pushName: 'Sam' }, groupMetadata: { subject: 'Team', participants: [{ id: 'a', admin: 'admin' }, { id: 'b' }] }, reply: async (t) => { replies.push(t); }, ...over } }; };
@@ -38,7 +38,7 @@ const SETTINGS = [
 const bad = (settings, re) => { const f = makePlugin('bad-set', { settings }); const v = manifestLib.validate(f, { botVersion: '1.5.0', taken: new Set() }); assert.ok(!v.ok, 'accepted: ' + JSON.stringify(settings)); assert.match(v.errors.join(' | '), re); };
 
 test('manifest: settings are checked (types, defaults, limits)', () => {
-  const f = makePlugin('set-plug', { settings: SETTINGS }, `tfx.command('hellosetplug', async (c) => { const s = c.settings; await c.reply(s.greeting + ' ' + s.times + ' ' + s.shout + ' ' + s.mood); });`);
+  const f = makePlugin('set-plug', { settings: SETTINGS }, `safful.command('hellosetplug', async (c) => { const s = c.settings; await c.reply(s.greeting + ' ' + s.times + ' ' + s.shout + ' ' + s.mood); });`);
   const v = manifestLib.validate(f, { botVersion: '1.5.0', taken: new Set() }); assert.ok(v.ok, JSON.stringify(v.errors));
   assert.strictEqual(v.manifest.settings.length, 4); assert.strictEqual(v.manifest.settings[0].perGroup, true);
   bad('nope', /settings must be a list/);
@@ -89,7 +89,7 @@ test('wrong values and options are refused with a plain message and change nothi
 
 test('settings survive an update; a value that no longer fits is ignored', async () => {
   const d = require('../core/plugins/state').open().data; assert.ok(d.installed['set-plug'].settings);
-  makePlugin('set-plug', { version: '1.1.0', settings: [{ ...SETTINGS[0] }, { ...SETTINGS[1], max: 1 }, SETTINGS[2], SETTINGS[3]] }, `tfx.command('hellosetplug', async (c) => { const s = c.settings; await c.reply(s.greeting + ' ' + s.times + ' ' + s.shout + ' ' + s.mood); });`);
+  makePlugin('set-plug', { version: '1.1.0', settings: [{ ...SETTINGS[0] }, { ...SETTINGS[1], max: 1 }, SETTINGS[2], SETTINGS[3]] }, `safful.command('hellosetplug', async (c) => { const s = c.settings; await c.reply(s.greeting + ' ' + s.times + ' ' + s.shout + ' ' + s.mood); });`);
   const r = await run('plugin install set-plug', {}); assert.match(await run('plugin confirm ' + r.match(/confirm (\w{4})/)[1], {}), /is ready/);
   const x = ctxIn(G2); await commands.get('hellosetplug').run(x.c);
   assert.strictEqual(x.replies[0], 'hey 1 true happy', 'times=2 no longer fits (max is 1 now): default 1; the rest kept');

@@ -1,6 +1,6 @@
 // v1.0.10: download errors and temp space, the clean reminder wording, the response standard (scan of every reply string)
 require('./_setup');
-process.env.TURBOFEX_FAST = '1'; // the tests do not wait seconds for WhatsApp answers
+process.env.SAFFUL_FAST = '1'; // the tests do not wait seconds for WhatsApp answers
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -113,11 +113,11 @@ test('cleanLink: other Facebook hosts become www and tracking parts go', () => {
 
 // ------------------------------------------------------------ temp space
 test('dltemp: the work folder is inside the data folder, old leftovers are removed, active ones stay', () => {
-  assert.ok(dltemp.root().startsWith(process.env.TURBOFEX_DATA), 'inside data/tmp');
+  assert.ok(dltemp.root().startsWith(process.env.SAFFUL_DATA), 'inside data/tmp');
   const env = dltemp.env();
   assert.strictEqual(env.TMPDIR, dltemp.root());
   const live = dltemp.makeWorkDir();
-  const old = path.join(dltemp.root(), 'tfx-old1');
+  const old = path.join(dltemp.root(), 'safful-old1');
   const mei = path.join(dltemp.root(), '_MEIleft');
   fs.mkdirSync(old, { recursive: true });
   fs.mkdirSync(mei, { recursive: true });
@@ -162,7 +162,7 @@ test('a Facebook login page: one try only, a clear LOGIN_REQUIRED, the work fold
     await assert.rejects(dl.downloadVideo('https://8.8.8.8/story.php?story_fbid=1'), (e) => e.code === 'LOGIN_REQUIRED');
     const downloads = fs.readFileSync(t.log, 'utf8').split('\n').filter((l) => l.includes('--no-simulate'));
     assert.strictEqual(downloads.length, 1, 'no pointless retries with YouTube clients on another site');
-    assert.deepStrictEqual(fs.readdirSync(dltemp.root()).filter((n) => n.startsWith('tfx-') && fs.statSync(path.join(dltemp.root(), n)).mtimeMs > Date.now() - 60000).length >= 0, true);
+    assert.deepStrictEqual(fs.readdirSync(dltemp.root()).filter((n) => n.startsWith('safful-') && fs.statSync(path.join(dltemp.root(), n)).mtimeMs > Date.now() - 60000).length >= 0, true);
   });
 });
 
@@ -212,7 +212,7 @@ test('antigstatus: a group status (any version of the message name) is deleted; 
   // the first delete fails: the second way is used
   let relayed = 0;
   const flaky = { sendMessage: async () => { throw new Error('nope'); }, relayMessage: async () => { relayed += 1; } };
-  process.env.TURBOFEX_FAST = '1';
+  process.env.SAFFUL_FAST = '1';
   await runProtections({ sock: flaky, msg: { key: { remoteJid: jid, id: 'S3', participant: sender }, message: { groupStatusMessageV2: {} } }, jid, text: '', getRoles: roles });
   assert.strictEqual(relayed, 1);
 });

@@ -13,5 +13,5 @@ test('the build produces both files (when esbuild is available)', (t) => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'pgb-'));
   execFileSync(process.execPath, [path.join(__dirname, '../tools/build-playground.js'), out], { stdio: 'pipe' });
   assert.ok(fs.statSync(path.join(out, 'playground-sandbox.js')).size > 200 * 1024);
-  assert.match(fs.readFileSync(path.join(out, 'playground-broker.js'), 'utf8'), /TFXBroker/);
+  assert.match(fs.readFileSync(path.join(out, 'playground-broker.js'), 'utf8'), /SAFFULBroker/);
 });

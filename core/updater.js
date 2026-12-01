@@ -1,7 +1,7 @@
 // Updates the bot from the bot author's GitHub repo.
 //  1st choice: the repo's own files (package.json decides the version, the branch is downloaded as a zip by GitHub itself).
 //              The author only has to push the files, no zip is needed.
-//  2nd choice: the file  turbofex-latest.zip  in the main page of the repo (older way, still works)
+//  2nd choice: the file  safful-latest.zip  in the main page of the repo
 //  3rd choice: a .zip attached to a GitHub Release
 // Never touches: config.js, session/, data/, node_modules/
 const fs = require('fs');
@@ -16,8 +16,8 @@ const crypto = require('crypto');
 
 const ROOT = path.join(__dirname, '..');
 const KEEP = new Set(['config.js', 'session_id.txt', 'config.env', 'session', 'data', 'node_modules', '.env', '.git', '.github', 'accounts', 'accounts.json']);
-const UA = 'TurboFex-Updater';
-const REPO_ZIP = 'turbofex-latest.zip';
+const UA = 'SAFFUL-Updater';
+const REPO_ZIPS = ['safful-latest.zip'];
 const VERSIONISH = /^v?\d+\.\d+/;
 
 function readJson(file) {
@@ -140,7 +140,7 @@ async function fromRepoBranch(repo) {
   return null;
 }
 
-// 2nd choice: turbofex-latest.zip in the repo
+// 2nd choice: safful-latest.zip in the repo
 async function fromRepoFile(repo) {
   const wanted = String(readJson('update.json')?.branch || 'main');
   const branches = [...new Set([wanted, 'main', 'master'])];
@@ -385,7 +385,8 @@ async function applyUpdate(info) {
 
 // Runs when the bot starts. Returns true if a restart is needed.
 async function autoUpdateOnStart() {
-  if (process.env.TURBOFEX_NO_UPDATE === '1') return false; // extra accounts: the first account updates the shared files, then all restart
+  // extra accounts: the first account updates the shared files, then all restart.
+  if (process.env['SAFFUL_NO_UPDATE'] === '1') return false;
   if (!store.getAutoUpdate()) {
     console.log('Auto-update is OFF.');
     return false;
@@ -397,7 +398,7 @@ async function autoUpdateOnStart() {
       return false;
     }
     if (!info.available) {
-      console.log(`✅ ${brand.botName} v${info.current} is up to date.`);
+      console.log(`âœ… ${brand.botName} v${info.current} is up to date.`);
       return false;
     }
     let skip = '';
@@ -410,7 +411,7 @@ async function autoUpdateOnStart() {
       console.log(`Skipping v${info.latest}: it crashed on this bot before.`);
       return false;
     }
-    console.log(`⬇️ Updating v${info.current} -> v${info.latest}...`);
+    console.log(`â¬‡ï¸ Updating v${info.current} -> v${info.latest}...`);
     const result = await applyUpdate(info);
     if (result.version === info.current) return false;
     // the new copy tells the owner "update complete" as soon as it is connected

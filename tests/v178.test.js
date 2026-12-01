@@ -22,7 +22,7 @@ test('v1.7.8 menu header: the framed box with the name in the top bar, one ◈ l
   store.setAuto('menu', {});
   const { out, media } = await run();
   const lines = out.split('\n');
-  assert.strictEqual(lines[0], '┏━━─『 TURBOFEX 』─━━');
+  assert.strictEqual(lines[0], '┏━━─『 5AFFUL V6 』─━━');
   const close = lines.indexOf('┗━━━━━━━━━━━━─···');
   assert.ok(close > 5, 'the box is closed');
   assert.deepStrictEqual(lines.slice(close - 2, close), ['┃', '┃'], 'two empty lines before the closing line, as in the design');

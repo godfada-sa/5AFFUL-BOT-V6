@@ -11,9 +11,9 @@ const env = (log) => ({ toSticker: async (b) => { log.push(['sticker', b.length]
 
 test('toSticker and toAudio convert, then the result can be sent', async () => {
   const log = [];
-  const { host, env: e } = make(`tfx.command('c', async (c) => {
-    const st = await tfx.media.toSticker('${PNG}'); await tfx.media.send({ kind: 'sticker', data: st });
-    const au = await tfx.media.toAudio('${MP3}'); await tfx.media.send({ kind: 'audio', data: au });
+  const { host, env: e } = make(`safful.command('c', async (c) => {
+    const st = await safful.media.toSticker('${PNG}'); await safful.media.send({ kind: 'sticker', data: st });
+    const au = await safful.media.toAudio('${MP3}'); await safful.media.send({ kind: 'audio', data: au });
   });`, { permissions: ['chat.send', 'media.send', 'media.convert'], env: env(log) });
   const media = []; await host.call('command', 'c', CTX, { send: async () => {}, sendMedia: async (m) => media.push([m.kind, m.mimetype]) });
   assert.deepStrictEqual(log.map((x) => x[0]), ['sticker', 'audio']);
@@ -21,14 +21,14 @@ test('toSticker and toAudio convert, then the result can be sent', async () => {
 });
 test('without the permission, with a wrong file type, or too many in one call: refused', async () => {
   const log = [];
-  const a = make(`tfx.command('c', async () => { try { await tfx.media.toSticker('${PNG}'); } catch (e) { await tfx.log('no:' + e.message); } });`, { permissions: ['chat.send'], env: env(log) });
+  const a = make(`safful.command('c', async () => { try { await safful.media.toSticker('${PNG}'); } catch (e) { await safful.log('no:' + e.message); } });`, { permissions: ['chat.send'], env: env(log) });
   await a.host.call('command', 'c', CTX, { send: async () => {} }); assert.strictEqual(log.length, 0); assert.ok(a.host.broker.violations.includes('not_declared'));
-  const b = make(`tfx.command('c', async () => { for (const d of ['${MP3}', '${PNG}', '${PNG}', '${PNG}']) { try { await tfx.media.toSticker(d); } catch (e) { await tfx.log('err'); } } });`, { permissions: ['chat.send', 'media.convert'], env: env(log) });
+  const b = make(`safful.command('c', async () => { for (const d of ['${MP3}', '${PNG}', '${PNG}', '${PNG}']) { try { await safful.media.toSticker(d); } catch (e) { await safful.log('err'); } } });`, { permissions: ['chat.send', 'media.convert'], env: env(log) });
   await b.host.call('command', 'c', CTX, { send: async () => {} });
   assert.strictEqual(log.filter((x) => x[0] === 'sticker').length, 2, 'only 2 per call; an audio file is not a picture');
 });
 test('a conversion that fails or runs too long does not crash the plugin', async () => {
   const slow = { toSticker: async () => new Promise((r) => setTimeout(r, 400)) };
-  const { host } = make(`tfx.command('c', async () => { try { await tfx.media.toSticker('${PNG}'); } catch (e) { await tfx.log('failed'); } });`, { permissions: ['chat.send', 'media.convert'], env: slow, policy: { convertMs: 50 } });
+  const { host } = make(`safful.command('c', async () => { try { await safful.media.toSticker('${PNG}'); } catch (e) { await safful.log('failed'); } });`, { permissions: ['chat.send', 'media.convert'], env: slow, policy: { convertMs: 50 } });
   await host.call('command', 'c', CTX, { send: async () => {} });
 });

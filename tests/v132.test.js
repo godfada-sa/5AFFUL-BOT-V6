@@ -13,7 +13,7 @@ const write = (root, rel, text = '// x\n') => {
 };
 
 test('v1.3.2: old Empire files that an old updater left behind are removed at start, with a copy kept', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'turbofex-legacy-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'safful-legacy-'));
   write(root, 'removed-files.txt', '# old\ncommands/estates.js\ncore/realm/ticker.js\n../evil.js\nsession/creds.json\n');
   write(root, 'commands/estates.js');                 // in the list
   write(root, 'core/realm/ticker.js');                // in the list

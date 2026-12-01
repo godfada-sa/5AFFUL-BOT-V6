@@ -6,10 +6,10 @@ const { validateEntries, isNewer } = require('../core/updater');
 
 const entry = (name, text) => ({ entryName: `bot/${name}`, isDirectory: false, getData: () => Buffer.from(text) });
 const good = () => {
-  const hash = crypto.createHash('sha256').update('TurboFex').digest('hex');
+  const hash = crypto.createHash('sha256').update('SAFFUL').digest('hex');
   return [
     entry('index.js', 'module.exports = 1;'), entry('supervisor.js', 'module.exports = 2;'), entry('package.json', '{"version":"1.0.0"}'), entry('core/boot.js', ''),
-    entry('core/brand.js', "module.exports = { botName: 'TurboFex' };"), entry('core/integrity.js', `const EXPECTED = '${hash}';`),
+    entry('core/brand.js', "module.exports = { botName: 'SAFFUL' };"), entry('core/integrity.js', `const EXPECTED = '${hash}';`),
     entry('whatsapp/connection.js', ''), entry('whatsapp/handler.js', ''),
   ];
 };
@@ -46,7 +46,7 @@ test('the update is found from the pushed files of the repo, no zip needed', asy
     asked.push(String(url));
     const u = String(url);
     if (u.includes('/main/package.json')) return new Response(JSON.stringify({ version: '9.9.9' }), { status: 200 });
-    if (u.includes('/main/changelog.txt')) return new Response('TurboFex v9.9.9\nnotes', { status: 200 });
+    if (u.includes('/main/changelog.txt')) return new Response('SAFFUL v9.9.9\nnotes', { status: 200 });
     return new Response('nope', { status: 404 });
   };
   try {
@@ -58,7 +58,7 @@ test('the update is found from the pushed files of the repo, no zip needed', asy
     assert.strictEqual(info.source, 'branch');
     assert.strictEqual(info.url, 'https://codeload.github.com/someone/Bot/zip/refs/heads/main');
     assert.match(info.notes, /notes/);
-    assert.ok(!asked.some((u) => u.includes('turbofex-latest.zip')), 'the zip file is not even looked at');
+    assert.ok(!asked.some((u) => u.includes('safful-latest.zip')), 'the zip file is not even looked at');
 
     // nothing on the main branch: the old zip file way still works as a fallback (404 for package.json, zip is not valid here, so it ends clearly)
     globalThis.fetch = async () => new Response('nope', { status: 404 });

@@ -8,15 +8,15 @@ const crypto = require('node:crypto');
 const state = require('./state');
 const manifestLib = require('./manifest');
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
-const siteUrl = () => String(process.env.TFX_SITE_URL || 'https://fiveafful-pair.onrender.com').replace(/\/+$/, '');
+const siteUrl = () => String(process.env.SAFFUL_SITE_URL || 'https://fiveafful-pair.onrender.com').replace(/\/+$/, '');
 const botVersion = () => { try { return require('../../package.json').version; } catch (e) { return '1.0.0'; } };
 
 async function fetchTest(code, builtins, fetchImpl) {
   code = String(code || '').trim().toUpperCase();
-  if (!/^TFX-[A-Z0-9]{8}$/.test(code)) return { ok: false, why: 'badcode' };
+  if (!/^SAFFUL-[A-Z0-9]{8}$/.test(code)) return { ok: false, why: 'badcode' };
   const f = fetchImpl || (typeof fetch === 'function' ? fetch : null); if (!f) return { ok: false, why: 'unreachable' };
   let r, j;
-  try { r = await f(siteUrl() + '/api/test-plugin?code=' + encodeURIComponent(code), { headers: { 'user-agent': 'TurboFex-Bot' }, signal: AbortSignal.timeout(10000) }); j = await r.json(); } catch (e) { return { ok: false, why: 'unreachable' }; }
+  try { r = await f(siteUrl() + '/api/test-plugin?code=' + encodeURIComponent(code), { headers: { 'user-agent': 'SAFFUL-Bot' }, signal: AbortSignal.timeout(10000) }); j = await r.json(); } catch (e) { return { ok: false, why: 'unreachable' }; }
   if (r.status === 404 || r.status === 410) return { ok: false, why: 'badcode' };
   if (!r.ok || !j || typeof j.manifestRaw !== 'string' || typeof j.entrySource !== 'string') return { ok: false, why: 'unreachable' };
   if (j.manifestRaw.length > 64 * 1024 || j.entrySource.length > 1024 * 1024) return { ok: false, why: 'tampered' };
@@ -26,7 +26,7 @@ async function fetchTest(code, builtins, fetchImpl) {
     fs.mkdirSync(tmp, { recursive: true });
     let man; try { man = JSON.parse(j.manifestRaw); } catch (e) { fs.rmSync(tmp, { recursive: true, force: true }); return { ok: false, why: 'tampered' }; }
     const entry = String(man.entry || 'index.js'); if (!/^[\w.-]{1,80}$/.test(entry)) { fs.rmSync(tmp, { recursive: true, force: true }); return { ok: false, why: 'tampered' }; }
-    fs.writeFileSync(path.join(tmp, 'turbofex-plugin.json'), j.manifestRaw); fs.writeFileSync(path.join(tmp, entry), j.entrySource);
+    fs.writeFileSync(path.join(tmp, 'safful-plugin.json'), j.manifestRaw); fs.writeFileSync(path.join(tmp, entry), j.entrySource);
     const v = manifestLib.validate(tmp, { botVersion: botVersion(), taken: builtins });
     if (!v.ok) { fs.rmSync(tmp, { recursive: true, force: true }); return { ok: false, why: 'invalid', errors: v.errors }; }
     const id = v.manifest.id; const to = path.join(dir, id);
