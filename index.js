@@ -40,6 +40,13 @@ const SESSION_IDS = `
 
 `;
 
+// The login itself, base64 JSON, written here by the pairing site: one line per
+// device, in the same order as SESSION_IDS. It is written to session/creds.json
+// before the bot starts, so a panel that cannot reach the pairing site (a dead
+// host, a locked-down network) still starts from the link that was already made.
+const SAFFUL_CREDS = `
+`;
+
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -173,6 +180,63 @@ function portSessionIds() {
   }
 }
 
+
+// the login that came with this file: session/creds.json is written before the bot
+// starts, so the panel never has to reach the pairing site for it. An existing login
+// is never overwritten — once the bot is linked, this block is inert.
+//
+// Returns true when the panel is linked after this call. The IDs in SESSION_IDS are
+// then spent (each one is single use), so the caller does not write them into
+// session_id.txt: that is what made the bot fetch the site on every start and print
+// "does not know this session ID" when the site was unreachable.
+function portCreds() {
+  const lines =
+    typeof SAFFUL_CREDS === 'undefined'
+      ? []
+      : String(SAFFUL_CREDS)
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean);
+  if (!lines.length) return false;
+
+  const dir = path.join(ROOT, 'session');
+  const file = path.join(dir, 'creds.json');
+  if (fs.existsSync(file)) {
+    try {
+      const there = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (there && there.registered && there.me && there.me.id) {
+        log('this panel is already linked; the login in this file was not used');
+        return true;
+      }
+    } catch (err) {
+      // unreadable: fall through and write the one from this file over it
+    }
+  }
+
+  // one login here is the main device; a second device gets its own account folder
+  // and its own ID in SESSION_IDS, so only the first line is consumed
+  let creds = null;
+  try {
+    creds = JSON.parse(Buffer.from(lines[0], 'base64').toString('utf8'));
+  } catch (err) {
+    log(`the login in this file is not readable (${err.message}); link again on the site`);
+    return false;
+  }
+  if (!creds || !creds.me || !creds.me.id) {
+    log('the login in this file is incomplete; link again on the site');
+    return false;
+  }
+  if (!creds.registered) creds.registered = true; // a QR login has "me" but no flag
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(creds));
+    log(`wrote the login for ${String(creds.me.id).split('@')[0].split(':')[0]} to session/creds.json`);
+    return true;
+  } catch (err) {
+    log(`could not write session/creds.json: ${err.message}`);
+    return false;
+  }
+}
 
 function readMarker() {
   try {
@@ -486,9 +550,15 @@ function startBot() {
     return;
   }
 
+  // the login that came with the file goes straight to session/creds.json, so this
+  // panel starts even when it cannot reach the pairing site. When that happened the
+  // IDs are spent: writing them to session_id.txt would only make the bot ask the
+  // site for a login it already has.
+  const linked = portCreds();
+
   // IDs pasted in SESSION_IDS above go to session_id.txt first, so they survive
   // a failed download and the install never has to touch them again
-  portSessionIds();
+  if (!linked) portSessionIds();
 
   await install();
 

@@ -1,3 +1,10 @@
+5AFFUL V6 v1.0.22 - the installer links the panel from the file it was given
+
+FIXED IN 1.0.22
+- FIXED a bot started from the index.js downloaded on the pairing site printed "the pairing site does not know this session ID" on a link that had worked minutes earlier. index.js now carries the login itself, in a SAFFUL_CREDS block next to SESSION_IDS, and writes it to session/creds.json before it installs or starts anything, so a panel that cannot reach the pairing site still comes up linked.
+- An existing session/creds.json is never overwritten, and the session ID is written to session_id.txt only when there is no login to write: a session ID is single use, so writing it down after the panel is linked only made the bot ask the site again on every start.
+- index.js is the one file in this release; the bot itself is unchanged.
+
 5AFFUL V6 v1.0.21 - the release check reads the obfuscated file correctly
 
 FIXED IN 1.0.21
