@@ -50,6 +50,7 @@ const SAFFUL_CREDS = `
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const crypto = require('crypto');
 const http = require('http');
 const https = require('https');
 const { spawn } = require('child_process');
@@ -169,7 +170,13 @@ function portSessionIds() {
     log(`the ${ids.length} session ID(s) in ${path.basename(__filename)} are already in session_id.txt`);
     return;
   }
-  const lines = missing.map((e) => `${e.label ? `${e.label}=` : 'SESSION_ID='}${e.id}`);
+  const lines = missing.map((e) => {
+    // a second and later ID gets a name, so the bot puts that number in its own
+    // account folder instead of calling it account2 by accident
+    const at = ids.findIndex((x) => x.id === e.id);
+    const label = e.label || (at > 0 ? `device-${at + 1}` : '');
+    return `${label ? `${label}=` : 'SESSION_ID='}${e.id}`;
+  });
   const text = there.size ? `${current.replace(/\s*$/, '')}\n${lines.join('\n')}\n` : `${sessionFileHeader()}${lines.join('\n')}\n`;
   try {
     fs.mkdirSync(ROOT, { recursive: true });
@@ -181,14 +188,67 @@ function portSessionIds() {
 }
 
 
-// the login that came with this file: session/creds.json is written before the bot
-// starts, so the panel never has to reach the pairing site for it. An existing login
-// is never overwritten — once the bot is linked, this block is inert.
+// The login that came with this file: it is written before the bot starts, so a
+// panel that cannot reach the pairing site (a dead host, a locked-down network)
+// still comes up linked. A second number gets its own login in its own folder,
+// accounts/device-2/, which is where the bot keeps that device's session and data.
 //
-// Returns true when the panel is linked after this call. The IDs in SESSION_IDS are
-// then spent (each one is single use), so the caller does not write them into
-// session_id.txt: that is what made the bot fetch the site on every start and print
-// "does not know this session ID" when the site was unreachable.
+// Returns true when the main folder (session/) is linked after this call.
+const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
+
+// Records that this ID already gave this folder its login, in the same file
+// core/sessionid.js writes (data/session-id.json, hash only). Without it the bot
+// would ask the site for an ID it has already spent on every single start.
+function markUsed(dataDir, id) {
+  if (!id) return;
+  try {
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.writeFileSync(path.join(dataDir, 'session-id.json'), JSON.stringify({ hash: sha256(id), at: Date.now() }));
+  } catch (err) {
+    // worst case: one download attempt on the next start
+  }
+}
+
+function decodeCreds(line) {
+  try {
+    return JSON.parse(Buffer.from(line, 'base64').toString('utf8'));
+  } catch (err) {
+    return null;
+  }
+}
+
+const signedIn = (creds) => !!(creds && creds.registered && creds.me && creds.me.id);
+
+// 'there' = that folder is already linked, 'wrote' = the login was saved,
+// 'bad' / 'error' = not usable, the caller falls back to the plain session ID
+function linkFolder(sessionDir, dataDir, creds, id) {
+  const file = path.join(sessionDir, 'creds.json');
+  let there = null;
+  try {
+    there = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    there = null;
+  }
+  if (signedIn(there)) {
+    // the same login as this file: its ID is spent, remember that so nothing asks the site
+    if (creds && creds.me && creds.me.id && creds.me.id === there.me.id) markUsed(dataDir, id);
+    return 'there';
+  }
+  if (!creds || !creds.me || !creds.me.id) return 'bad';
+  if (!creds.registered) creds.registered = true; // a QR login has "me" but no flag
+  const shown = path.relative(ROOT, file).replace(/\\/g, '/');
+  try {
+    fs.mkdirSync(sessionDir, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(creds));
+    markUsed(dataDir, id);
+    log(`wrote the login for ${String(creds.me.id).split('@')[0].split(':')[0]} to ${shown}`);
+    return 'wrote';
+  } catch (err) {
+    log(`could not write ${shown}: ${err.message}`);
+    return 'error';
+  }
+}
+
 function portCreds() {
   const lines =
     typeof SAFFUL_CREDS === 'undefined'
@@ -198,44 +258,22 @@ function portCreds() {
           .map((line) => line.trim())
           .filter(Boolean);
   if (!lines.length) return false;
+  const ids = typeof SESSION_IDS === 'undefined' ? [] : sessionIdsFrom(SESSION_IDS);
 
-  const dir = path.join(ROOT, 'session');
-  const file = path.join(dir, 'creds.json');
-  if (fs.existsSync(file)) {
-    try {
-      const there = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (there && there.registered && there.me && there.me.id) {
-        log('this panel is already linked; the login in this file was not used');
-        return true;
-      }
-    } catch (err) {
-      // unreadable: fall through and write the one from this file over it
-    }
-  }
+  // device 1 is the main folder
+  const main = linkFolder(path.join(ROOT, 'session'), path.join(ROOT, 'data'), decodeCreds(lines[0]), ids[0] && ids[0].id);
+  if (main === 'there') log('this panel is already linked; the login in this file was not used');
+  if (main === 'bad') log('the login in this file is not readable; link again on the site');
 
-  // one login here is the main device; a second device gets its own account folder
-  // and its own ID in SESSION_IDS, so only the first line is consumed
-  let creds = null;
-  try {
-    creds = JSON.parse(Buffer.from(lines[0], 'base64').toString('utf8'));
-  } catch (err) {
-    log(`the login in this file is not readable (${err.message}); link again on the site`);
-    return false;
+  // every further login is another number: its own account folder, its own data
+  for (let i = 1; i < lines.length; i += 1) {
+    const label = (ids[i] && ids[i].label) || `device-${i + 1}`;
+    const dir = path.join(ROOT, 'accounts', label);
+    const state = linkFolder(path.join(dir, 'session'), path.join(dir, 'data'), decodeCreds(lines[i]), ids[i] && ids[i].id);
+    if (state === 'wrote') log(`device ${i + 1} gets its own login in accounts/${label}/`);
+    if (state === 'bad') log(`the login for device ${i + 1} in this file is not readable; link that number again`);
   }
-  if (!creds || !creds.me || !creds.me.id) {
-    log('the login in this file is incomplete; link again on the site');
-    return false;
-  }
-  if (!creds.registered) creds.registered = true; // a QR login has "me" but no flag
-  try {
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(creds));
-    log(`wrote the login for ${String(creds.me.id).split('@')[0].split(':')[0]} to session/creds.json`);
-    return true;
-  } catch (err) {
-    log(`could not write session/creds.json: ${err.message}`);
-    return false;
-  }
+  return main === 'there' || main === 'wrote';
 }
 
 function readMarker() {
@@ -550,15 +588,17 @@ function startBot() {
     return;
   }
 
-  // the login that came with the file goes straight to session/creds.json, so this
-  // panel starts even when it cannot reach the pairing site. When that happened the
-  // IDs are spent: writing them to session_id.txt would only make the bot ask the
-  // site for a login it already has.
+  // The logins that came with the file are written first: session/creds.json for
+  // device 1, accounts/device-2/ for a second number. That is what lets a panel
+  // start even when it cannot reach the pairing site.
   const linked = portCreds();
 
-  // IDs pasted in SESSION_IDS above go to session_id.txt first, so they survive
-  // a failed download and the install never has to touch them again
-  if (!linked) portSessionIds();
+  // The IDs still go to session_id.txt, always: the bot reads that file to find a
+  // second number and give it its own account. A spent ID is harmless there because
+  // the login above already marked it used (data/session-id.json), so nothing goes
+  // back to the site for it. The file is also where the person expects to see it.
+  portSessionIds();
+  if (linked) log('linked from the file; nothing is fetched from the pairing site');
 
   await install();
 

@@ -1,3 +1,13 @@
+5AFFUL V6 v1.0.23 - a two-device file links both numbers
+
+FIXED IN 1.0.23
+- FIXED a file downloaded for two numbers started only the first one. index.js wrote the main login and stopped reading, so the second SAFFUL_CREDS line was ignored, and the session ID that tells the bot a second number exists was no longer written to session_id.txt. The second device ended up with no login and no account, so it never answered even though the first one did.
+- The file now writes every login: device 1 to session/creds.json, a second number to accounts/device-2/session/creds.json, which is the folder the bot keeps that device's own session and data in. Each one is logged by number on start.
+- Every session ID goes to session_id.txt again, and the second line is written with its account name in front (device-2=5AFFUL-...), so the account the bot creates is the same folder the login went into. Adding another number by hand to session_id.txt works again for the same reason: the bot sees a second ID and gives it its own account.
+- A login written from the file also marks its ID used in data/session-id.json, the file core/sessionid.js reads, so a start never goes back to the pairing site for a login the panel already has.
+- An existing session/creds.json is still never overwritten: a panel that is already linked keeps its login.
+- index.js is the one file in this release; the bot itself is unchanged.
+
 5AFFUL V6 v1.0.22 - the installer links the panel from the file it was given
 
 FIXED IN 1.0.22
