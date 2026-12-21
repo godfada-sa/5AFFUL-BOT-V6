@@ -1,3 +1,14 @@
+5AFFUL V6 v1.2.0 - sign in with your number, and more dashboard settings
+
+NEW IN 1.2.0
+- NEW .viewoncetext sends a text as view-once, here or to any chat. .viewoncetext auto all (or dm, group, off) does it with every text you type.
+- NEW .vv and .autoviewonce also open and save view-once texts.
+- NEW the dashboard has a Settings page: statuses, view-once, typing and reactions, strangers in private chats, the greeting, command clean-up, maintenance, time zone, menu heading and more. The bot checks every value itself and tells you when a sensitive one changes.
+- NEW sign in to the dashboard with your bot's WhatsApp number: type it on the site and the bot sends a 6-digit code to your private chat. The link from .dashboard still works.
+- A bot linked before this feature needs its number linked once more on the pairing site. .dashboard number shows if it is ready and turns it on or off.
+- A bot that is ready stays connected to the pairing site so it can be asked for a code. Until you were sent a code or a link, the site cannot make the bot do anything else.
+- .dashboard off also turns signing in with the number off, until you send .dashboard number on.
+
 5AFFUL V6 v1.1.0 - online dashboard, plugin store, AI with web search
 
 NEW IN 1.1.0
