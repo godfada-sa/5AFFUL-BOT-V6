@@ -279,17 +279,17 @@ test('AI: a retired Gemini model is skipped and the next one answers (and is rem
   } finally { setKeys({}); }
 });
 
-test('AI: when the Gemini key is refused the other services are tried; Groq answers; a model that thinks out loud is cleaned', async () => {
-  setKeys({ gemini: 'bad-key-000000000000', groq: 'gsk_test_000000000000' });
+test('AI: when the Groq key is refused the other services are tried; Gemini answers; a model that thinks out loud is cleaned', async () => {
+  setKeys({ gemini: 'AIza-test-key-0000000000', groq: 'gsk_bad_0000000000000' });
   try {
     await withFetch((url) => {
-      if (url.includes('generativelanguage')) return errReply(400, 'API key not valid. Please pass a valid API key.');
-      if (url.includes('groq.com')) return okReply('<think>hmm</think>Hi from Groq');
+      if (url.includes('groq.com')) return errReply(401, 'Invalid API Key');
+      if (url.includes('generativelanguage')) return geminiReply('<think>hmm</think>Hi from Gemini');
       throw new Error('unexpected ' + url);
     }, async (log) => {
-      assert.strictEqual(await ai.chat([{ role: 'user', content: 'hi' }]), 'Hi from Groq');
-      assert.strictEqual(log.filter((l) => l.url.includes('generativelanguage')).length, 1, 'a refused key stops that service at once');
-      assert.strictEqual(ai.status().lastUsed.service, 'Groq');
+      assert.strictEqual(await ai.chat([{ role: 'user', content: 'hi' }]), 'Hi from Gemini');
+      assert.strictEqual(log.filter((l) => l.url.includes('groq.com')).length, 1, 'a refused key stops that service at once');
+      assert.strictEqual(ai.status().lastUsed.service, 'Gemini');
     });
   } finally { setKeys({}); }
 });
@@ -316,7 +316,7 @@ test('the chatbot says it could not answer (it used to stay silent); only the ow
       const o = dm(2);
       await chatbot.maybeReply({ sock, msg: o, jid: o.key.remoteJid, text: 'tell me about volcanoes', botIds: ['27899999999'], isOwner: async () => true });
       assert.match(sent[1], /Reason:/);
-      assert.match(sent[1], /setapi gemini/);
+      assert.match(sent[1], /setapi groq/);
       // not twice in a row in the same chat
       const again = dm(2);
       again.key.id = 'C99';

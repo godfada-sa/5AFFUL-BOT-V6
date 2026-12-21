@@ -372,7 +372,7 @@ test('quizme: five questions, the answers are kept back until quizme answers', a
   } finally { setKeys({}); }
 });
 
-test('ai.see sends the picture to Gemini (inline data) and then to Groq; describe, solve and caption use it', async () => {
+test('ai.see sends the picture to Gemini (inline data) or to Groq; describe, solve and caption use it', async () => {
   const pic = await png(120, 60);
   const realHandle = media.handle;
   media.handle = async (ctx, kinds, usage, worker) => worker({ kind: 'image', animated: false }, pic);
@@ -400,7 +400,7 @@ test('ai.see sends the picture to Gemini (inline data) and then to Groq; describ
       await run('caption', 'sunset at the beach');
       assert.match(userText(log[5]), /sunset at the beach/);
     });
-    // Gemini is down: the Groq vision model gets the picture
+    // with both keys the Groq vision model gets the picture
     setKeys({ gemini: FAKE_KEY, groq: 'gsk_test_key_0000000000000' });
     await withFetch((url) => (url.includes('groq') ? json({ choices: [{ message: { content: 'From Groq.' } }] }) : new Response('{"error":{"message":"overloaded"}}', { status: 503 })), async (log) => {
       const m = await run('describe', '');
@@ -408,11 +408,11 @@ test('ai.see sends the picture to Gemini (inline data) and then to Groq; describ
       const groq = log.find((l) => l.url.includes('groq'));
       assert.match(groq.body, /image_url/);
       assert.match(groq.body, /data:image\/jpeg;base64,/);
-      assert.match(groq.body, /llama-4-scout/);
+      assert.match(groq.body, /qwen3\.8-27b/);
     });
     // no key at all: a clear message (owner and member)
     setKeys({});
-    assert.match(last(await run('describe', '', { isOwner: true })), /needs an AI key[\s\S]*setapi gemini/);
+    assert.match(last(await run('describe', '', { isOwner: true })), /needs an AI key[\s\S]*setapi groq/);
     assert.match(last(await run('describe', '')), /cannot look at pictures/);
   } finally { media.handle = realHandle; setKeys({}); }
 });

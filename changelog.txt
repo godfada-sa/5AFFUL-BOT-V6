@@ -1,3 +1,12 @@
+5AFFUL V6 v1.3.1 - Groq first, Gemini as backup
+
+NEW IN 1.3.1
+- The AI now asks Groq first and moves to Gemini by itself when Groq is used up, and back again when it is free. This covers chat, .do, .scam, pictures and voice notes. Add both keys (.setapi groq <key> and .setapi gemini <key>) to get the free quota of both.
+- A service that is used up is no longer asked again with every message, so answers come faster when one of them has run out.
+- NEW field for a Groq key on the dashboard's Settings page, next to the Gemini one.
+- FIXED: Groq could not look at pictures, because the model it used was retired.
+- Long files start with Gemini, and are shortened for Groq when Gemini has run out. Scanned PDFs still need Gemini.
+
 5AFFUL V6 v1.3.0 - just say what you want
 
 NEW IN 1.3.0
