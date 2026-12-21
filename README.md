@@ -51,6 +51,10 @@ After the first successful start the bot keeps its login, so the session ID is n
 
 5AFFUL V6 is plain Node.js 20 or newer. It runs on a phone (Termux), a VPS, Docker, a hosting panel, or a normal computer: run `npm install` once, paste the session ID in `session_id.txt`, then `npm start`. Keep it alive with pm2, systemd or Docker's `restart: unless-stopped`.
 
+## What the bot tells the maker
+
+Every 10 minutes the bot tells the 5AFFUL pairing site that it is online: a random number made for this, the bot version, and your WhatsApp username and profile name. It never sends your number, contacts, chats or groups. You are told in WhatsApp before your name is sent. `.shareonline count` leaves the name out and `.shareonline off` stops it.
+
 ## Links
 
 - ✈️ Telegram: https://t.me/saf_ful

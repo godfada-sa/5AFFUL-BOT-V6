@@ -15,16 +15,16 @@ const msgindex = require('../whatsapp/msgindex');
 const ai = require('../core/ai');
 const media = require('../whatsapp/media');
 
-baileys.setForTests({ generateWAMessageFromContent: (jid, message) => ({ key: { remoteJid: jid, id: 'VO1', fromMe: true }, message }) });
+baileys.setForTests({ proto: { Message: { ProtocolMessage: { Type: { APP_STATE_SYNC_KEY_REQUEST: 7 } } } }, generateWAMessageFromContent: (jid, message) => ({ key: { remoteJid: jid, id: 'VO1', fromMe: true }, message }) });
 const pn = (n) => `${n}@s.whatsapp.net`;
 const SELF = pn('27899999999'); const SUDO = pn('27833333333');
 const AMA = pn('233200000001'); const AMA2 = pn('233200000002'); const KOFI = pn('233200000003'); const FAKE = pn('233200000004');
 const JNR = '555000111222333@lid';
-const sent = []; const relayed = []; const mods = []; const keys = [];
+const phoneKeys = new Set(); const sent = []; const relayed = []; const mods = []; const keys = [];
 let lookups = []; let history = null; const listeners = new Map();
 const sock = {
   user: { id: '27899999999:1@s.whatsapp.net', lid: '999888777:1@lid' },
-  authState: { keys: { set: async (d) => keys.push(d) } },
+  authState: { keys: { set: async (d) => keys.push(d), get: async (type, ids) => Object.fromEntries(ids.filter((i) => phoneKeys.has(i)).map((i) => [i, {}])) } },
   sendMessage: async (j, c) => { sent.push({ j, c }); return { key: { id: `K${sent.length}`, remoteJid: j, fromMe: true } }; },
   relayMessage: async (j, m) => { relayed.push({ j, m }); },
   chatModify: async (m, j) => { mods.push({ m, j }); },
@@ -183,4 +183,87 @@ test('contacts: counts, search and loading them again', async () => {
 test('what counts as a request, and what is only talk', () => {
   for (const t of ['reply to Kofi that I am late', 'text Ama hello', 'tell Ama I am late', 'what did Ama say about the rent?', 'let Kofi know I arrived', 'who messaged me today', 'block Kofi']) assert.ok(assistant.wantsAction(t), t);
   for (const t of ['tell me about volcanoes', 'what is a black hole', 'ask me something', 'good morning', 'I am tired']) assert.ok(!assistant.wantsAction(t), t);
+});
+
+test('a misheard name is still found by its sound, and other names are not', () => {
+  for (const a of ['saffu', 'Saffu junior', 'saffu underscore junior', 'S-A-F-F-U-L underscore J-N-R', 'Saful', 'Zaful junior', 'Sah fool junior', 'the contact safful junior']) assert.ok(people.score(a, 'SAFFUL_JNR') >= 0.6, a);
+  for (const [a, b] of [['Emma', 'Ama'], ['Quame', 'Kwame'], ['Mensa', 'Ama Mensah'], ['Coffee', 'Kofi'], ['Jon', 'John'], ['Stephen', 'Steven'], ['Yao', 'Yaw Boateng']]) assert.ok(people.score(a, b) >= 0.6, a);
+  for (const [a, b] of [['Ama', 'Mama'], ['Kofi', 'Kojo'], ['Kwame', 'Kwabena'], ['Kojo junior', 'SAFFUL_JNR'], ['Grace', 'George'], ['Daniel', 'David'], ['Ama', 'Abena']]) assert.strictEqual(people.score(a, b), 0, `${a} is not ${b}`);
+});
+
+test('by voice: a contact saved as SAFFUL_JNR is found when "Saffu" was heard, and asked about before writing', async () => {
+  const S = pn('233200000077'); names.learnContacts([{ id: S, name: 'SAFFUL_JNR' }]);
+  spoken = 'search for the contact Saffu'; plans = [{ do: [{ cmd: 'contacts', args: 'Saffu' }] }];
+  const out = await say(voice); assert.match(out, /SAFFUL_JNR/); assert.ok(!/Shall I|Kofi|Ama/.test(out), out);
+  spoken = 'tell Saffu underscore junior hello'; plans = [{ do: [{ cmd: 'sendto', args: 'Saffu underscore junior | Hello' }] }];
+  assert.match(await say(voice), /Shall I do this[\s\S]*SAFFUL_JNR/); assert.strictEqual(to(S).length, 0);
+  await say('yes'); assert.deepStrictEqual(to(S), ['Hello']);
+  plans = [{ do: [{ cmd: 'sendto', args: '@saffu_jnr | Hi' }] }];
+  assert.match(await say('send saffu jnr hi'), /Shall I do this[\s\S]*SAFFUL_JNR/, 'an @ that was not said does not hide the contact'); await say('no');
+});
+
+test('a username that was said is tried in the ways it can be written, and the closest names are shown', async () => {
+  sock.resolveUsername = async (u) => { lookups.push(u); return u === 'zed_quill_jnr' ? { lid: '555000111222444@lid', username: u } : null; };
+  const r = await people.resolve(sock, 'Zed Quill junior', SELF);
+  assert.deepStrictEqual([r.one.jid, r.sure], ['555000111222444@lid', false]); assert.ok(lookups.length <= 7);
+  names.learnContacts([{ id: pn('233200000088'), name: 'Bartholomew' }]);
+  assert.match(await say('.contacts Bartimew'), /Bartholomew/);
+  assert.match(await say('.contacts Xzxzxz'), /Nobody I know/);
+});
+
+test('letters said one by one: APK_FX is found however they were written down', async () => {
+  for (const a of ['APK FX', 'apk underscore fx', 'A P K F X', 'Apeekay FX', 'APICKI FX', 'APEKE FX', 'ay pee kay eff ex', 'AP KFX']) assert.ok(people.score(a, 'APK_FX') >= 0.7, a);
+  assert.strictEqual(people.score('em tee en', 'MTN'), 1);
+  for (const a of ['Kofi', 'Ama', 'epic', 'Peak']) assert.strictEqual(people.score(a, 'APK_FX'), 0, a);
+  names.learnContacts([{ id: pn('233200000066'), name: 'APK_FX' }]);
+  spoken = 'search for APICKI FX'; plans = [{ do: [{ cmd: 'contacts', args: 'APICKI FX' }] }];
+  assert.match(await say(voice), /APK_FX/);
+});
+
+test('the contact list is locked: the phone is asked for the key, and the names are loaded', async () => {
+  const oldSync = sock.resyncAppState; const asked = [];
+  names._settleMs = 5; names._keyWaitMs = 60;
+  sock.resyncAppState = async () => { const k = await sock.authState.keys.get('app-state-sync-key', ['AAAA']); if (k.AAAA) names.learnContacts([{ id: pn('233200000055'), name: 'Unlocked Friend' }]); };
+  const oldRelay = sock.relayMessage;
+  sock.relayMessage = async (j, m, o) => { asked.push({ j, m, o }); };
+  try {
+    await names.reload(sock);
+    assert.strictEqual(names.problem(), 'key'); assert.strictEqual(asked.length, 1);
+    assert.strictEqual(asked[0].j, SELF); assert.strictEqual(asked[0].o.additionalAttributes.category, 'peer');
+    assert.deepStrictEqual(asked[0].m.protocolMessage.appStateSyncKeyRequest.keyIds, [{ keyId: Buffer.from('AAAA', 'base64') }]);
+    await names.reload(sock, { auto: true }); assert.strictEqual(asked.length, 1, 'by itself at most once a day');
+    sock.relayMessage = async () => { setTimeout(() => phoneKeys.add('AAAA'), 10); };
+    await names.reload(sock);
+    assert.strictEqual(names.problem(), ''); assert.strictEqual(people.find('Unlocked Friend')[0].via, 'saved');
+  } finally { sock.resyncAppState = oldSync; sock.relayMessage = oldRelay; }
+});
+
+test('a username is not taken for a saved name; names in the chat history help to find somebody, but are not certain', () => {
+  const U = pn('233200000044');
+  names.learnContacts([{ id: U, name: 'quiet_owl', username: 'quiet_owl' }]); assert.ok(!names.isSaved(U));
+  names.learnHistory([{ id: pn('233200000043'), name: 'Plumber Ben' }, { id: '1@g.us', name: 'Some Group' }]);
+  assert.deepStrictEqual(people.find('Plumber Ben').map((p) => p.via), ['profile']);
+});
+
+test('the names from the call: Safo junior is SAFF_JNR, Applique FX is APK_FX', () => {
+  for (const a of ['Safo Junior', 'Safo', 'Safo GNR', 'Saff junior', 'Saf junior']) assert.ok(people.score(a, 'SAFF_JNR') >= 0.6, a);
+  for (const a of ['Applique FX', 'Apiki FX', 'A picky FX', 'Apicki effects']) assert.ok(people.score(a, 'APK_FX') >= 0.6 && people.score(a, 'APICKI_FX') >= 0.6, a);
+});
+
+test('the AI chooses from a short list only: no numbers, not the whole list, and the owner is still asked', async () => {
+  names.learnContacts([{ id: pn('233200000101'), name: 'Zorblat Finnegan' }, { id: pn('233200000102'), name: 'Zorbla Finigan' }]);
+  plans = ['{"pick":[2]}'];
+  const near = people.find('Zorblah Finnigan', { least: 0.45 }).slice(0, 12);
+  const r = await people.resolve(sock, 'Zorblah Finnigan', SELF);
+  assert.strictEqual(r.one.jid, near[1].jid); assert.strictEqual(r.sure, false);
+  assert.strictEqual(asked.length, 1); assert.ok(!/2332/.test(asked[0].user)); assert.ok(!asked[0].user.includes('Ama Mensah')); assert.ok(asked[0].user.split('\n').length <= 14);
+  asked = []; await people.resolve(sock, 'Ama Mensah', SELF); assert.strictEqual(asked.length, 0, 'an exact name needs no AI');
+  plans = ['{"pick":[99,"x",-1]}']; assert.ok((await people.resolve(sock, 'Zorblah Finnigan', SELF)).many, 'nonsense from the AI changes nothing');
+  plans = []; assert.ok((await people.resolve(sock, 'Zorblah Finnigan', SELF)).many, 'without AI the bot decides alone');
+  asked = []; await people.resolve(sock, 'Zorblah Finnigan', SELF, { byName: false }); assert.strictEqual(asked.length, 0, 'never for a helper');
+});
+
+test('APKFX is found however it is saved and however it was heard', () => {
+  for (const name of ['APKFX', 'apkfx', 'apk_fx', 'APK_FX', 'Apkfx']) for (const a of ['APKFX', 'APK FX', 'A P K F X', 'Apicki FX', 'APICKIFX', 'Apeekay FX', 'Applique FX', 'Apicki effects', 'ay pee kay eff ex']) assert.ok(people.score(a, name) >= 0.66, `${a} ~ ${name}`);
+  for (const a of ['Kofi', 'Ama', 'Patrick', 'Felix', 'Pakistan']) assert.strictEqual(people.score(a, 'apkfx'), 0, a);
 });

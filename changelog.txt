@@ -1,3 +1,20 @@
+5AFFUL V6 v1.5.0 - the bot shows that it is online
+
+NEW IN 1.5.0
+- The bot tells the 5AFFUL pairing site every 10 minutes that it is online, with your WhatsApp username, your profile name and the bot version, so the maker can see how many bots are running. Never your number, contacts, chats or groups.
+- You get one message about it first, and your name is sent an hour after that at the earliest.
+- NEW .shareonline count leaves your name out, .shareonline off stops it. It is also in the Settings tab of the dashboard.
+
+5AFFUL V6 v1.4.1 - names are found when the voice note hears them wrong
+
+NEW IN 1.4.1
+- FIXED: a contact was not found when a voice note wrote the name a little differently, for example "Saffu" for SAFFUL_JNR. Names are now compared by how they sound, also when you say only a part of them, say "underscore" or spell the letters.
+- NEW: when nobody fits exactly, the AI (Groq or Gemini) picks who you meant. The bot first makes a short list of at most 12 close names; only those names are sent, never a phone number and never your whole contact list.
+- When a name only sounds alike, the bot shows who it means and asks first.
+- FIXED: "Saved in your phone: 0" on bots linked through the pairing site. The bot now asks your phone for the key of the contact list. This happens by itself after the update, or with .contacts refresh.
+- Letters said one by one are understood: "APK FX" finds APK_FX, also when the voice note writes "Apeekay FX".
+- .contacts also looks for WhatsApp usernames, and shows the closest names when nobody fits.
+
 5AFFUL V6 v1.4.0 - it works in your private chats too
 
 NEW IN 1.4.0
