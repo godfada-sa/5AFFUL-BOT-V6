@@ -38,9 +38,6 @@ test('count leaves the name out, off stops it and takes the bot off the list', a
   await online.setMode('off'); assert.strictEqual(sent.at(-1).b.gone, true);
   const n = sent.length; await online._beat(); assert.strictEqual(sent.length, n);
   await online.setMode('name'); assert.strictEqual(sent.at(-1).b.name, 'APKFX');
-  const { HANDLERS } = require('../core/dashsettings');
-  await HANDLERS['bot.set']({ set: { shareOnline: 'off' } }, { no: (t) => new Error(t), tell: async () => {}, sock: sock() });
-  assert.strictEqual(online.mode(), 'off');
 });
 
 test('a site that is away never hurts the bot, and a closed connection sends nothing', async () => {

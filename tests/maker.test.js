@@ -89,8 +89,7 @@ test('restarts within the hour are counted, a reconnect is not a restart', () =>
   maker._data.data.starts = [1]; assert.strictEqual(maker.report({}).starts, 0);
 });
 
-test('the switches work in the dashboard', async () => {
-  const { HANDLERS } = require('../core/dashsettings');
-  await HANDLERS['bot.set']({ set: { makerPause: false } }, { no: (t) => new Error(t), tell: async () => {}, sock });
+test('a switch that is off is kept off', async () => {
+  maker.setSwitch('pause', false);
   assert.strictEqual(maker.on('pause'), false);
 });

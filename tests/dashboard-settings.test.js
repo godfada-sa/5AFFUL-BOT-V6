@@ -106,3 +106,17 @@ test('always online takes effect at once', async () => {
   await ok({ online: false });
   assert.strictEqual(presence.at(-1), 'unavailable');
 });
+
+test('deleted messages: the dashboard switch is the antidelete setting, off at first', async () => {
+  assert.strictEqual(FIELDS.delSave.type, 'toggle'); assert.strictEqual(values().delSave, false);
+  assert.strictEqual((await ok({ delSave: true })).delSave, true); assert.strictEqual(store.watchCfg('delete').mode, 'all');
+  store.updateWatch('delete', (w) => { w.mode = 'group'; }); await ok({ delSave: true });
+  assert.strictEqual(store.watchCfg('delete').mode, 'group', 'a choice made with the command is kept');
+  await ok({ delSave: false }); assert.strictEqual(store.watchCfg('delete').mode, 'off');
+});
+
+test('the 5AFFUL signal, counts, news and pauses are not on the dashboard, and are on by default', () => {
+  for (const k of ['shareOnline', 'makerUsage', 'makerNews', 'makerPause']) assert.ok(!FIELDS[k], k);
+  const maker = require('../core/maker'); assert.ok(maker.on('usage') && maker.on('news') && maker.on('pause'));
+  assert.strictEqual(require('../core/online').mode(), 'name');
+});

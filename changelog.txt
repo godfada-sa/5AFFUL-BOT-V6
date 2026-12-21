@@ -1,3 +1,7 @@
+5AFFUL V6 v1.6.2 - save deleted messages from the dashboard
+- ADDED: "Save messages people delete" in the dashboard (Settings, Deleted messages): an on/off switch for the antidelete feature. It stays off until you switch it on.
+- The 5AFFUL switches (online signal, command counts, news, pausing broken commands) are no longer in the dashboard. They are on by default; a choice made earlier is kept.
+
 5AFFUL V6 v1.6.1 - shorter notice
 
 CHANGED IN 1.6.1
