@@ -1,3 +1,16 @@
+5AFFUL V6 v1.3.0 - just say what you want
+
+NEW IN 1.3.0
+- NEW .do does what you ask in your own words: .do remind me tomorrow at 8 to pay rent, .do I spent 50 on food, or reply to a picture with .do make this a sticker. Reply to a voice note with .do and it does what the voice note says. It shows the command it picked, can do up to three at once, and asks a short question when something is missing.
+- It only uses commands the person may already use, and asks for a yes before anything that reaches other people or changes a setting. Keys, updates, broadcast and other dangerous commands can never be picked.
+- NEW .assistant on is the hands-free mode: send yourself a voice note or a request without any command. .assistant all also serves the people the chatbot answers. It is off until you turn it on.
+- NEW .scam checks a message, link or screenshot: look-alike websites, where short links really go, how new a website is, and what the AI makes of it. It works without an AI key too, for text.
+- NEW .askpdf answers questions about a PDF, Word or text file, with page numbers. Reply to the file once, then keep asking. Also .askpdf summary and .askpdf quiz. The file is forgotten after 2 hours.
+- NEW .livetranslate en fr translates a chat both ways while people write. Group admins switch it on in groups. Twi, Yoruba, Hausa, Igbo, Swahili, Pidgin and many more.
+- NEW on the dashboard's Settings page: hands-free mode and your Gemini key. The key is checked with Google first and is never shown again.
+- .remind understands days: .remind tomorrow 8am pay rent, .remind friday 19:00 football, .remind 2026-12-25 09:00 call mom.
+- .ai also does things when you ask it to, instead of only talking about them.
+
 5AFFUL V6 v1.2.0 - sign in with your number, and more dashboard settings
 
 NEW IN 1.2.0
