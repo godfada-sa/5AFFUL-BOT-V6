@@ -1,3 +1,11 @@
+5AFFUL V6 v1.6.0 - faster fixes from the maker
+
+NEW IN 1.6.0
+- When auto-update is on, a new version can now arrive within minutes instead of at the next restart. It still comes only from the official GitHub. .autoupdate off keeps updates in your hands: you only get a message.
+- Broken commands can be paused until they are fixed, and you can get short news about the bot. Both can be switched off.
+- The bot also shares how often each command is used and fails, as numbers only. Never what was typed, your number, contacts, chats or groups.
+- You get one message about all of this first. .shareonline shows every switch: usage, news and pause, or off for everything. They are also in the Settings tab of the dashboard.
+
 5AFFUL V6 v1.5.0 - the bot shows that it is online
 
 NEW IN 1.5.0

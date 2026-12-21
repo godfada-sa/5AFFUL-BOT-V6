@@ -51,9 +51,11 @@ After the first successful start the bot keeps its login, so the session ID is n
 
 5AFFUL V6 is plain Node.js 20 or newer. It runs on a phone (Termux), a VPS, Docker, a hosting panel, or a normal computer: run `npm install` once, paste the session ID in `session_id.txt`, then `npm start`. Keep it alive with pm2, systemd or Docker's `restart: unless-stopped`.
 
-## What the bot tells the maker
+## What the bot and the maker tell each other
 
 Every 10 minutes the bot tells the 5AFFUL pairing site that it is online: a random number made for this, the bot version, and your WhatsApp username and profile name. It never sends your number, contacts, chats or groups. You are told in WhatsApp before your name is sent. `.shareonline count` leaves the name out and `.shareonline off` stops it.
+
+Since 1.6.0 it also sends how often each command was used and failed (numbers only), and whether an update went wrong or the bot keeps restarting. In the answer the maker can start an update (from the official GitHub, only when `.autoupdate` is on), send the owner a short message, or pause a broken command. Nothing else is possible: no commands, no messages to other people, no reading. `.shareonline usage off`, `news off` and `pause off` stop one part.
 
 ## Links
 
