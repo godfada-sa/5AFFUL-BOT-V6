@@ -151,3 +151,18 @@ test('the command explains what to do', async () => {
   await ask(['status']);
   assert.match(said[3], /number:\* off/);
 });
+
+test('a key the site refuses: the bot says so, and a reconnect or "number on" asks again at once', async () => {
+  const keep = global.fetch; let asked = 0; let listen = false;
+  global.fetch = async () => { asked += 1; if (listen && asked > 3) return new Promise(() => {}); return new Response(JSON.stringify({ active: false, listen, commands: [] }), { status: 200 }); };
+  const wait = async (fn) => { for (let i = 0; i < 100 && !fn(); i++) await new Promise((r) => setTimeout(r, 20)); };
+  try {
+    dashboard._halt(); dashboard.number(true); dashboard._halt(); asked = 0;
+    const key = `v1.${NUM}.1700000000000.${'A'.repeat(43)}`;
+    dashboard.attach(sockOf(key)); await wait(() => dashboard.number() === 'refused');
+    assert.strictEqual(dashboard.number(), 'refused'); assert.strictEqual(asked, 1, 'it does not knock all the time');
+    dashboard.attach(sockOf(key)); await wait(() => asked === 2); assert.strictEqual(asked, 2, 'a reconnect asks again'); await new Promise((r) => setTimeout(r, 60));
+    listen = true; dashboard.number(true); await wait(() => dashboard.number() === 'on');
+    assert.strictEqual(dashboard.number(), 'on');
+  } finally { dashboard._halt(); global.fetch = keep; }
+});

@@ -1,3 +1,10 @@
+5AFFUL V6 v1.3.2 - dashboard sign-in with your number
+
+NEW IN 1.3.2
+- FIXED: after the pairing site restarted or refused a login once, the bot could stop answering code requests for an hour. It now asks again within 5 minutes, and at once when it reconnects.
+- FIXED: .dashboard number said "on" when the site did not accept the login. It now says that the number must be linked once more, and why.
+- .dashboard tells you when signing in with your number does not work on this bot yet.
+
 5AFFUL V6 v1.3.1 - Groq first, Gemini as backup
 
 NEW IN 1.3.1
