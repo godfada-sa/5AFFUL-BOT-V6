@@ -354,8 +354,8 @@ function permissionLines(m) {
   const out = m.permissions.map((p) => `▸ ${RISK[p][0]} ${RISK[p][1]}` + (p === 'network' ? ': ' + m.network.domains.join(', ') : ''));
   return out.length ? out : ['▸ 🟢 Nothing special: it only answers its commands'];
 }
-function prepare(id) { // step 1 of installing: show what it asks for
-  const f = findFolder(id); if (!f) return { ok: false, why: 'missing' };
+function prepare(id, folder) { // step 1 of installing: show what it asks for (folder: a store download that waits for the owner)
+  const f = folder || findFolder(id); if (!f) return { ok: false, why: 'missing' };
   const v = manifestLib.validate(f, { botVersion: botVersion(), taken: builtinNames() });
   if (!v.ok) return { ok: false, why: 'invalid', errors: v.errors };
   for (const [oid, l] of loaded) if (oid !== id) for (const c of v.manifest.commands) for (const n of [c.name, ...c.aliases]) if (l.manifest.commands.some((x) => [x.name, ...x.aliases].includes(n))) return { ok: false, why: 'invalid', errors: ['the command "' + n + '" is used by the plugin "' + oid + '"'] };
@@ -372,7 +372,8 @@ function confirm(code) { // step 2: the owner confirmed
   pending.delete(String(code).toUpperCase());
   let v = manifestLib.validate(p.folder, { botVersion: botVersion(), taken: builtinNames() });
   if (!v.ok || v.entrySha !== p.sha) return { ok: false, why: 'changed' };
-  if (p.folder.startsWith(state.examplesDir() + require('node:path').sep)) { // a sample that came with the bot is copied into the plugins folder first
+  const fromStore = p.folder.startsWith(require('./registry').stagingDir() + path.sep);
+  if (fromStore || p.folder.startsWith(state.examplesDir() + require('node:path').sep)) { // a store download or a sample is copied into the plugins folder first
     const to = require('node:path').join(state.dir(), p.id);
     try { fs.rmSync(to, { recursive: true, force: true }); fs.cpSync(p.folder, to, { recursive: true }); } catch (e) { return { ok: false, why: 'changed' }; }
     v = manifestLib.validate(to, { botVersion: botVersion(), taken: builtinNames() });
@@ -383,10 +384,30 @@ function confirm(code) { // step 2: the owner confirmed
   if (d.removed) delete d.removed[p.id];
   d.installed[p.id] = { version: v.manifest.version, sha: v.entrySha, enabled: true, grants: v.manifest.permissions.slice(), allowOnly: old ? old.allowOnly : null, blocked: old ? old.blocked : [], installedAt: Date.now() };
   const cur = d.installed[p.id];
+  if (fromStore) { cur.store = { version: v.manifest.version }; fs.rmSync(p.folder, { recursive: true, force: true }); }
+  if (old && old.category) cur.category = old.category;
   if (old && old.settings) cur.settings = old.settings;   // the owner's settings survive an update (a value that no longer fits is ignored when read)
   state.open().touch();
   if (isRunning()) { if (!activate(p.id, d.installed[p.id])) return { ok: false, why: 'changed' }; startTimers(); }
   return { ok: true, manifest: v.manifest, update: !!old };
+}
+// a folder the owner copied into data/plugins by hand is never replaced by a store plugin of the same name
+const isManual = (id) => { const f = findFolder(id); return !!f && !['.from-store', '.from-test'].some((x) => fs.existsSync(path.join(f, x))); };
+// step 1 for a store plugin: download, check, then the same install screen as any other plugin
+async function prepareStore(id, fetchImpl) {
+  if (isManual(id)) return { ok: false, why: 'conflict' };
+  try {
+    const got = await require('./registry').download(id, { taken: builtinNames(), botVersion: botVersion(), fetchImpl });
+    return { ...prepare(id, got.folder), store: true };
+  } catch (e) { return { ok: false, why: e.why || 'unreachable', errors: e.errors }; }
+}
+// the store list, with what this bot already has: { ...plugin, have: installed version or null, update: boolean }
+async function storeList(opts) {
+  const have = state.used() ? state.open().data.installed : {};
+  return (await require('./registry').list(opts)).map((p) => {
+    const rec = have[p.id];
+    return { ...p, have: rec ? rec.version : null, update: !!(rec && rec.store && rec.version !== p.version && manifestLib.semverGte(p.version, rec.version)) };
+  });
 }
 async function prepareTest(code, fetchImpl) {
   const f = await require('./testcode').fetchTest(code, builtinNames(), fetchImpl);
@@ -509,4 +530,4 @@ function doctor() {
   const overlaps = Object.entries(listens).filter(([, names]) => names.length > 1).map(([event, names]) => ({ event, names }));
   return { list, overlaps };
 }
-module.exports = { _dropSample: () => dropSample(), ownerTagged, doctor, setCategory, categoryOf, prepareTest, attach, start, stop, emit, turnOn, turnOff, isRunning, prepare, confirm, setEnabled, remove, purgeOldNotes, settingsList, setSetting, settingsFor, _onDisabled: (id, why) => onDisabled(id, why), groupRule, setOption, overview, logOf, MIN_NODE, _internals: { loaded, hosts, pending, plainCtx } };
+module.exports = { _dropSample: () => dropSample(), ownerTagged, doctor, setCategory, categoryOf, prepareTest, prepareStore, storeList, isManual, attach, start, stop, emit, turnOn, turnOff, isRunning, prepare, confirm, setEnabled, remove, purgeOldNotes, settingsList, setSetting, settingsFor, _onDisabled: (id, why) => onDisabled(id, why), groupRule, setOption, overview, logOf, MIN_NODE, _internals: { loaded, hosts, pending, plainCtx } };

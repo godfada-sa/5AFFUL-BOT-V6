@@ -1,3 +1,12 @@
+5AFFUL V6 v1.1.0 - online dashboard, plugin store, AI with web search
+
+NEW IN 1.1.0
+- NEW .dashboard sends you a one-time link to manage the bot in your browser: settings, every group's settings, plugins and restart. Owner only, and the link always goes to your private chat. .dashboard off signs every browser out. The bot does not contact the site for this until you ask for a link.
+- NEW .plugin store shows plugins you can add, .plugin install <name> downloads one and .plugin updates lists newer versions. Every file is checked against its fingerprint and you see what the plugin may do before you confirm.
+- NEW the AI searches the web for things that change (news, prices, versions) and shows its sources. .aimemory shows or clears what it remembers of a chat.
+- A space after the prefix works when a real command follows: ". menu" is the same as ".menu".
+- WhatsApp library (Baileys) 7.2.4, adm-zip 0.6.1 and sharp 0.35.6.
+
 5AFFUL V6 v1.0.23 - a two-device file links both numbers
 
 FIXED IN 1.0.23
@@ -23,20 +32,20 @@ FIXED IN 1.0.21
 5AFFUL V6 v1.0.20 - .clear asks the phone for the older messages too
 
 FIXED IN 1.0.20
-- FIXED `.clear` only saw the messages the bot had written since it last started, so a chat that was busy before this version kept its old history. It now asks the phone for the chat's older messages whenever it has only a few on record — the same on-demand history request a linked device makes when an old conversation is opened — and then deletes them.
+- FIXED `.clear` only saw the messages the bot had written since it last started, so a chat that was busy before this version kept its old history. It now asks the phone for the chat's older messages whenever it has only a few on record â€” the same on-demand history request a linked device makes when an old conversation is opened â€” and then deletes them.
 - The list keeps only the messages a run did not get to, so a second `clear` carries on where the first stopped instead of starting the same batch again.
 - A chat the phone sends nothing back for is reported plainly ("no messages of mine on record, your phone did not send the older list") instead of a silence that looks like nothing happened.
 
 5AFFUL V6 v1.0.19 - .clear deletes the messages, not just my copy of the chat
 
 FIXED IN 1.0.19
-- FIXED `.clear` did nothing anyone could see. It asked WhatsApp for "Clear chat", which only empties the bot's own copy of the conversation, so every message stayed exactly where it was. It now deletes the messages themselves, for everyone: my own first, newest first, up to 80 in one run and spaced out so it does not look like a raid, and in a group the members' messages too while I am an admin. Your own messages in a direct chat stay on your phone — no account can delete somebody else's message there, and it says so instead of pretending.
-- NEW the bot remembers the message ids of every chat (data/msgindex.json, the newest 150 per chat, kept 14 days), so a restart does not lose them, and a chat it has never written in is loaded from your phone first with WhatsApp's own on-demand history request — the same one a linked device uses when you open an old conversation.
+- FIXED `.clear` did nothing anyone could see. It asked WhatsApp for "Clear chat", which only empties the bot's own copy of the conversation, so every message stayed exactly where it was. It now deletes the messages themselves, for everyone: my own first, newest first, up to 80 in one run and spaced out so it does not look like a raid, and in a group the members' messages too while I am an admin. Your own messages in a direct chat stay on your phone â€” no account can delete somebody else's message there, and it says so instead of pretending.
+- NEW the bot remembers the message ids of every chat (data/msgindex.json, the newest 150 per chat, kept 14 days), so a restart does not lose them, and a chat it has never written in is loaded from your phone first with WhatsApp's own on-demand history request â€” the same one a linked device uses when you open an old conversation.
 
 5AFFUL V6 v1.0.18 - .clear works in the chat you type it in
 
 FIXED IN 1.0.18
-- FIXED `.clear` emptied a direct chat the wrong way and refused in a group. It now does what your phone does when you delete a chat: the whole conversation up to the command is deleted from my side, the chat leaves the chat list, and the confirmation brings it back with one message in it. Type it in a direct message or in a group — it acts on whichever chat you sent it in.
+- FIXED `.clear` emptied a direct chat the wrong way and refused in a group. It now does what your phone does when you delete a chat: the whole conversation up to the command is deleted from my side, the chat leaves the chat list, and the confirmation brings it back with one message in it. Type it in a direct message or in a group â€” it acts on whichever chat you sent it in.
 - FIXED the bot still remembered a chat after clearing it. The chat's memory is dropped at the same moment, so nothing from above is quoted back later.
 
 5AFFUL V6 v1.0.17 - one chat for you, on every device
