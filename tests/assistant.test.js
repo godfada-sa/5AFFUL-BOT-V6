@@ -189,8 +189,8 @@ test('the picture a request came with is kept for the command', () => {
 
 test('risky or not', () => {
   const c = (x) => handler.resolveCommand(x);
-  for (const [name, args] of [['kick', ''], ['ban', '1'], ['delete', ''], ['schedule', '18:30 hi'], ['note', 'clear'], ['todo', 'del 2'], ['budget', 'off'], ['catchup', 'on'], ['mode', 'public']]) assert.ok(planner.risky(c(name), args), name);
-  for (const [name, args] of [['remind', '10m stop the oven'], ['play', 'remove all'], ['expense', '50 all food'], ['note', 'add buy milk'], ['trivia', ''], ['weather', 'Accra']]) assert.ok(!planner.risky(c(name), args), name);
+  for (const [name, args] of [['kick', ''], ['ban', '1'], ['delete', ''], ['note', 'clear'], ['todo', 'del 2'], ['sendto', 'Ama | hi'], ['viewoncetext', 'Ama | hi'], ['tagall', ''], ['stats', 'reset'], ['add', '27821234567'], ['schedule', '18:00 .kick @a'], ['schedule', 'daily 07:00 !tagall hi'], ['antilink', 'kick'], ['block', '1']]) assert.ok(planner.risky(c(name), args), name);
+  for (const [name, args] of [['remind', '10m stop the oven'], ['autoviewstatus', '4'], ['antidelete', 'all'], ['autotyping', 'on'], ['mode', 'public'], ['schedule', '18:30 hi'], ['catchup', 'on'], ['antilink', 'warn'], ['viewoncetext', 'auto dm'], ['budget', 'off'], ['close', ''], ['readchat', 'Ama'], ['note', 'buy a block of cheese'], ['play', 'remove all'], ['expense', '50 all food'], ['note', 'add buy milk'], ['trivia', ''], ['weather', 'Accra']]) assert.ok(!planner.risky(c(name), args), name);
 });
 
 test('what looks like something to do', () => {
@@ -343,4 +343,27 @@ test('the dashboard takes a Gemini key, checks it, and never gives it back', asy
     assert.strictEqual(store.getApiKey('gemini'), 'AIzaGoodKey1234567890', 'empty = no change');
     await assert.rejects(HANDLERS['bot.set']({ set: { geminiKey: 'has spaces in it here' } }, env), /not allowed/);
   } finally { global.fetch = keep; store.setApiKey('gemini', null); }
+});
+
+test('a setting said in plain words runs at once, without a yes', async () => {
+  assistant.setMode('me');
+  spoken = 'set auto view to 4 minutes';
+  plans = [{ do: [{ cmd: 'autoview', args: '4' }] }];
+  const out = await say(SELF, voice(), { fromMe: true });
+  assert.ok(!/Shall I/.test(out), out); assert.match(out, /viewed 4 minutes after/);
+  assert.match(asked[0].system, /COMMANDS\nautoviewstatus: .*1-10 \(minutes/, 'the right command is described first');
+  assert.deepStrictEqual([store.statusCfg().view, store.statusCfg().viewDelayMin], [true, 4]);
+  await say(SELF, '.autoview on 6 minutes', { fromMe: true }); assert.strictEqual(store.statusCfg().viewDelayMin, 6);
+});
+
+test('a wrong command, or "only talk" for something that sounds like a request, gets a second look', async () => {
+  assistant.setMode('me');
+  plans = [{ do: [{ cmd: 'autoviewer', args: '3' }] }, { do: [{ cmd: 'autoviewstatus', args: '3' }] }];
+  await say(SELF, 'set auto view to 3 minutes', { fromMe: true });
+  assert.match(asked[1].user, /no command "autoviewer"/); assert.strictEqual(store.statusCfg().viewDelayMin, 3);
+  plans = [{ chat: true }, { do: [{ cmd: 'autoviewstatus', args: 'off' }] }];
+  await say(SELF, 'turn off auto view', { fromMe: true });
+  assert.strictEqual(store.statusCfg().view, false);
+  plans = [{ chat: true }];
+  await say(OWNER, '.do how was your day'); assert.strictEqual(asked.length, 5, 'ordinary talk is asked once');
 });

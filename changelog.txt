@@ -1,3 +1,17 @@
+5AFFUL V6 v1.4.0 - it works in your private chats too
+
+NEW IN 1.4.0
+- Ask by text or voice note to write to somebody: "send a view-once text to safful_jnr saying hello", "tell Ama I am on my way". People are found by the name saved in your phone, their WhatsApp username or their number. The bot shows who it found and what it will send, and waits for your yes. When two people fit, it asks which one.
+- NEW .sendto Ama | Hello sends a normal message by name. .viewoncetext takes names and @usernames too.
+- NEW .readchat Ama shows the last messages of a private chat, and .readchat Ama | what time did she say? answers a question about it. .readchat alone lists your newest private chats.
+- NEW .draft Ama | say politely that I cannot come writes a reply in your style and sends it only after your yes.
+- NEW .chatdo Ama | mute (or pin, archive, read, block and more) manages a chat.
+- NEW .contacts shows which names the bot knows, finds a person, and loads the names from your phone again with .contacts refresh.
+- These work only for the owner, and never show private messages in a group. Private messages are kept in memory only and go to the AI service only when you ask about that chat. Your contact list is never sent to it.
+- The assistant runs everyday requests and settings at once, for example "set auto view to 4 minutes". It asks for a yes only before something that is hard to undo or reaches other people: sending, tagging everybody, removing, blocking and deleting.
+- It finds commands better when you say their name differently, and looks a second time before it gives up.
+- FIXED: the name you saved for somebody was replaced by the name they gave themselves.
+
 5AFFUL V6 v1.3.2 - dashboard sign-in with your number
 
 NEW IN 1.3.2

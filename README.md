@@ -2,7 +2,7 @@
 
 A WhatsApp bot for running groups and chats: group protection, welcome messages, games, stickers, downloads and more.
 
-Say what you want in your own words, or with a voice note: `.do remind me tomorrow at 8 to pay rent`. Check a message with `.scam`, ask a file with `.askpdf`, and chat across two languages with `.livetranslate`.
+Say what you want in your own words, or with a voice note: `.do remind me tomorrow at 8 to pay rent`. Check a message with `.scam`, ask a file with `.askpdf`, and chat across two languages with `.livetranslate`. The owner can also ask it to message people by name, read a private chat or write a reply; it asks before anything is sent.
 
 <!-- counts: 353 commands, 15 categories -->
 Send `.menu` to see every command.
