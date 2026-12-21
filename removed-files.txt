@@ -68,3 +68,4 @@ commands/realm.js
 commands/inventory.js
 commands/market.js
 commands/government.js
+commands/shareonline.js

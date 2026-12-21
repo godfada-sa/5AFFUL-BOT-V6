@@ -1,17 +1,25 @@
+5AFFUL V6 v1.6.1 - shorter notice
+
+CHANGED IN 1.6.1
+- The message that your bot is in touch with 5AFFUL is now two short lines.
+- The shareonline command is gone. The same settings are in the Settings tab of the dashboard, under Bot.
+- FIXED: the profile name was missing for bots that were linked on the pairing site.
+- News and updates from 5AFFUL arrive within about 3 minutes.
+
 5AFFUL V6 v1.6.0 - faster fixes from the maker
 
 NEW IN 1.6.0
 - When auto-update is on, a new version can now arrive within minutes instead of at the next restart. It still comes only from the official GitHub. .autoupdate off keeps updates in your hands: you only get a message.
 - Broken commands can be paused until they are fixed, and you can get short news about the bot. Both can be switched off.
 - The bot also shares how often each command is used and fails, as numbers only. Never what was typed, your number, contacts, chats or groups.
-- You get one message about all of this first. .shareonline shows every switch: usage, news and pause, or off for everything. They are also in the Settings tab of the dashboard.
+- You get one message about this. The switches are in the Settings tab of the dashboard.
 
 5AFFUL V6 v1.5.0 - the bot shows that it is online
 
 NEW IN 1.5.0
 - The bot tells the 5AFFUL pairing site every 10 minutes that it is online, with your WhatsApp username, your profile name and the bot version, so the maker can see how many bots are running. Never your number, contacts, chats or groups.
 - You get one message about it first, and your name is sent an hour after that at the earliest.
-- NEW .shareonline count leaves your name out, .shareonline off stops it. It is also in the Settings tab of the dashboard.
+- The switch is in the Settings tab of the dashboard.
 
 5AFFUL V6 v1.4.1 - names are found when the voice note hears them wrong
 

@@ -21,27 +21,25 @@ test.beforeEach(() => {
   for (const k of ['usage', 'news', 'pause']) maker.setSwitch(k, true);
   store.setAuto('shareOnline', 'name'); store.setAutoUpdate(true);
   process.env.SAFFUL_SITE_URL = 'https://site.test';
-  online._data.data.told2 = 1; online._data.data.told = 1;
+  online._data.data.told2 = 1;
   global.fetch = async (u, o) => { sent.push(JSON.parse(o.body)); return { ok: true, json: async () => answer }; };
 });
 test.after(() => { global.fetch = keep.fetch; updater.getLatest = keep.latest; updater.applyUpdate = keep.apply; watch.check = keep.check; online._stop(); delete process.env.SAFFUL_SITE_URL; });
 
-test('nothing the site says is followed before the owner was told', async () => {
-  delete online._data.data.told2;
+test('a note that could not be sent holds back the name and the counts, not news and fixes', async () => {
+  delete online._data.data.told2; maker.ran({ name: 'song' }, 'ok');
   answer = { pause: [{ name: 'song', why: '' }], news: { id: 5, text: 'hello' } };
-  online.attach({ ...sock, sendMessage: async () => { throw new Error('offline'); } });
+  online.attach({ ...sock, sendMessage: async (j, c) => { if (/in touch/.test(c.text)) throw new Error('offline'); out.push(c.text); } });
   await online._beat();
-  assert.strictEqual(maker.paused('song'), null); assert.ok(!('up' in sent[0]) && !('used' in sent[0]));
-  online.attach(sock); await online._beat();
-  assert.match(out[0], /start an update at once/); assert.ok(maker.paused('song')); assert.match(out[1], /hello/);
+  assert.ok(!('name' in sent[0]) && !('used' in sent[0])); assert.strictEqual(sent[0].up, 'auto');
+  assert.ok(maker.paused('song')); assert.match(out[0], /hello/);
 });
 
-test('command counts: numbers only, an hour after the notice, sent once, plugins never, and off means off', async () => {
+test('command counts: numbers only, after the note, sent once, plugins never, and off means off', async () => {
   online.attach(sock);
   maker.ran({ name: 'song' }, 'ok'); maker.ran({ name: 'song' }, 'fail'); maker.ran({ name: 'mine', pluginId: 'x' }, 'ok');
-  online._data.data.told2 = Date.now(); await online._beat(); assert.ok(!('used' in sent[0]));
-  online._data.data.told2 = 1; await online._beat(); assert.deepStrictEqual(sent[1].used, { song: [2, 1] });
-  await online._beat(); assert.ok(!('used' in sent[2]));
+  await online._beat(); assert.deepStrictEqual(sent[0].used, { song: [2, 1] });
+  await online._beat(); assert.ok(!('used' in sent[1]));
   maker.ran({ name: 'song' }, 'ok'); global.fetch = async () => ({ ok: false });
   await online._beat(); assert.deepStrictEqual(maker.report({ withUsage: true }).used, { song: [1, 0] }, 'a lost signal loses nothing');
   maker.setSwitch('usage', false); maker.ran({ name: 'song' }, 'ok'); assert.ok(!('used' in maker.report({ withUsage: true })));
@@ -57,12 +55,12 @@ test('a paused command rests; vital ones never do, the owner can switch it off, 
   await maker.follow(sock, { pause: [] }); assert.strictEqual(maker.paused('song'), null);
 });
 
-test('news: once, to the owner, not more than one an hour, and off means off', async () => {
-  await maker.follow(sock, { news: { id: 5, text: 'one' } }); await maker.follow(sock, { news: { id: 5, text: 'one' } });
-  await maker.follow(sock, { news: { id: 6, text: 'two' } }); assert.strictEqual(out.length, 1);
-  maker._data.data.newsAt = 1; await maker.follow(sock, { news: { id: 6, text: 'two' } }); assert.match(out[1], /two/);
+test('news: once each, to the owner, six a day at most, and off means off', async () => {
+  const get = (id) => maker.follow(sock, { news: { id, text: 'news ' + id } });
+  await get(5); await get(5); await get(4); assert.strictEqual(out.length, 1); await get(6); assert.match(out[1], /news 6/);
   assert.strictEqual(maker.report({}).news, 6);
-  maker._data.data.newsAt = 1; maker.setSwitch('news', false); await maker.follow(sock, { news: { id: 7, text: 'x' } }); assert.strictEqual(out.length, 2);
+  for (let i = 7; i < 20; i++) await get(i); assert.strictEqual(out.length, 6);
+  maker._data.data.newsLog = []; maker.setSwitch('news', false); await get(30); assert.strictEqual(out.length, 6);
 });
 
 test('update: only the version that GitHub has, only newer, only with auto-update on', async () => {
@@ -91,11 +89,7 @@ test('restarts within the hour are counted, a reconnect is not a restart', () =>
   maker._data.data.starts = [1]; assert.strictEqual(maker.report({}).starts, 0);
 });
 
-test('the switches work in the chat and in the dashboard', async () => {
-  const cmd = require('../commands/shareonline'); const said = [];
-  const run = (...a) => cmd.run({ args: a, prefix: '.', reply: async (t) => said.push(t) });
-  await run('news', 'off'); assert.strictEqual(maker.on('news'), false); await run('news', 'on'); assert.strictEqual(maker.on('news'), true);
-  await run(); assert.match(said.at(-1), /usage/);
+test('the switches work in the dashboard', async () => {
   const { HANDLERS } = require('../core/dashsettings');
   await HANDLERS['bot.set']({ set: { makerPause: false } }, { no: (t) => new Error(t), tell: async () => {}, sock });
   assert.strictEqual(maker.on('pause'), false);

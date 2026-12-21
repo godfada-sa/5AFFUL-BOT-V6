@@ -53,9 +53,9 @@ After the first successful start the bot keeps its login, so the session ID is n
 
 ## What the bot and the maker tell each other
 
-Every 10 minutes the bot tells the 5AFFUL pairing site that it is online: a random number made for this, the bot version, and your WhatsApp username and profile name. It never sends your number, contacts, chats or groups. You are told in WhatsApp before your name is sent. `.shareonline count` leaves the name out and `.shareonline off` stops it.
+Every few minutes the bot tells the 5AFFUL pairing site that it is online: a random number made for this, the bot version, and your WhatsApp username and profile name. It never sends your number, contacts, chats or groups. You are told in WhatsApp before your name is sent. You can change this in the dashboard, under Settings, Bot.
 
-Since 1.6.0 it also sends how often each command was used and failed (numbers only), and whether an update went wrong or the bot keeps restarting. In the answer the maker can start an update (from the official GitHub, only when `.autoupdate` is on), send the owner a short message, or pause a broken command. Nothing else is possible: no commands, no messages to other people, no reading. `.shareonline usage off`, `news off` and `pause off` stop one part.
+Since 1.6.0 it also sends how often each command was used and failed (numbers only), and whether an update went wrong or the bot keeps restarting. In the answer the maker can start an update (from the official GitHub, only when `.autoupdate` is on), send the owner a short message, or pause a broken command. Nothing else is possible: no commands, no messages to other people, no reading.
 
 ## Links
 
