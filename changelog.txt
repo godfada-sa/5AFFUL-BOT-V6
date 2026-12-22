@@ -1,3 +1,8 @@
+5AFFUL V6 v1.6.3 - anti-edit and auto tag in the dashboard, stay signed in
+- ADDED: "Show what edited messages said before" in the dashboard (Settings, Deleted and edited messages): an on/off switch for the antiedit feature. It stays off until you switch it on.
+- ADDED: "Tag everyone silently when I write in a group" in the dashboard (Settings, Automation): autotag for all groups.
+- The dashboard stays signed in on the same browser, also when the pairing site restarts (site 1.5.3). The bot reconnects by itself. .dashboard off still signs every browser out.
+
 5AFFUL V6 v1.6.2 - save deleted messages from the dashboard
 - ADDED: "Save messages people delete" in the dashboard (Settings, Deleted messages): an on/off switch for the antidelete feature. It stays off until you switch it on.
 - The 5AFFUL switches (online signal, command counts, news, pausing broken commands) are no longer in the dashboard. They are on by default; a choice made earlier is kept.

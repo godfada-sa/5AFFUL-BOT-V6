@@ -29,7 +29,7 @@ const site = http.createServer((req, res) => {
     const route = req.url.replace('/api/bot/', '');
     calls.push({ route, body: JSON.parse(raw || '{}'), auth: req.headers.authorization });
     if (route === 'link') return json({ token: 't'.repeat(43), minutes: 5 });
-    if (route === 'sync') return json(next());
+    if (route === 'sync') { try { return json(next()); } catch (err) { return json({ error: 'down' }, 503); } }
     if (route === 'unlink') return json({ ok: true });
     return json({}, 404);
   });
@@ -78,6 +78,41 @@ test('a link starts listening, clicks are answered, and it stops when the visit 
   assert.ok(a.ok && a.data.version);
   assert.strictEqual(b.ok, false, 'names from the object prototype are not actions');
   assert.ok(!JSON.stringify(calls).includes('233000000001'), 'the phone number is never sent');
+});
+
+test('a site that keeps browsers signed in: the bot listens on, comes back after the site restarts, and stops after dashboard off', async () => {
+  calls.length = 0;
+  let looking = true;
+  next = () => ({ active: looking, keep: true, commands: [] });
+  const r = await dashboard.link();
+  assert.ok(r.ok);
+  // the link was opened a while ago: a real visit
+  const fileNow = () => JSON.parse(fs.readFileSync(FILE, 'utf8'));
+  await until(() => calls.filter((c) => c.route === 'sync').length >= 1);
+  require('../core/dashboard')._openedAt(Date.now() - 10 * 60 * 1000);
+  await until(() => fileNow().kept === true);
+  looking = false; calls.length = 0;
+  assert.ok(fileNow().until - Date.now() > 300 * 24 * 60 * 60 * 1000, 'listens for months, not 12 hours');
+  await until(() => calls.filter((c) => c.route === 'sync').length >= 5);
+  assert.ok(dashboard.isOpen(), 'nobody looking right now does not stop it');
+  assert.strictEqual(calls.filter((c) => c.route === 'sync').at(-1).body.visit, true);
+  // the site is gone for a while (a restart): the bot keeps trying instead of giving up
+  dashboard._retry(5);
+  next = () => { throw new Error('down'); };
+  await new Promise((res) => setTimeout(res, 100));
+  assert.ok(dashboard.isOpen());
+  next = () => ({ active: false, keep: true, commands: [] });
+  await dashboard.off();
+  assert.ok(!dashboard.isOpen());
+  assert.ok(!fs.existsSync(FILE), 'the key is gone, so every remembered browser is signed out');
+});
+
+test('an older site (no keep): the visit ends as before', async () => {
+  calls.length = 0;
+  next = () => ({ active: false, commands: [] });
+  await dashboard.link();
+  await until(() => !dashboard.isOpen());
+  assert.ok(!JSON.parse(fs.readFileSync(FILE, 'utf8')).kept);
 });
 
 test('dashboard off throws the key away', async () => {

@@ -120,3 +120,20 @@ test('the 5AFFUL signal, counts, news and pauses are not on the dashboard, and a
   const maker = require('../core/maker'); assert.ok(maker.on('usage') && maker.on('news') && maker.on('pause'));
   assert.strictEqual(require('../core/online').mode(), 'name');
 });
+
+test('edited messages: the dashboard switch is the antiedit setting, off at first', async () => {
+  assert.strictEqual(FIELDS.editSave.type, 'toggle'); assert.strictEqual(values().editSave, false);
+  assert.strictEqual((await ok({ editSave: true })).editSave, true); assert.strictEqual(store.watchCfg('edit').mode, 'all');
+  store.updateWatch('edit', (w) => { w.mode = 'dm'; }); await ok({ editSave: true });
+  assert.strictEqual(store.watchCfg('edit').mode, 'dm', 'a choice made with the command is kept');
+  await ok({ editSave: false }); assert.strictEqual(store.watchCfg('edit').mode, 'off');
+});
+
+test('auto tag: the dashboard switch is "autotag on" for all groups, and leaves single groups alone when unchanged', async () => {
+  const autotag = require('../whatsapp/autotag');
+  autotag.setAll(false); autotag.set('111@g.us', true);
+  assert.strictEqual(values().autotag, false);
+  await ok({ autotag: false }); assert.deepStrictEqual(autotag.state().groups, ['111@g.us'], 'saving it unchanged keeps the single group');
+  assert.strictEqual((await ok({ autotag: true })).autotag, true); assert.ok(autotag.isOn('222@g.us'));
+  await ok({ autotag: false }); assert.ok(!autotag.isOn('222@g.us')); assert.strictEqual(autotag.state().all, false);
+});
