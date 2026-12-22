@@ -1,3 +1,7 @@
+5AFFUL V6 v1.6.5 - faster play, dl gets the same backup sources
+- play is faster when YouTube blocks the server: once YouTube says "blocked", it is not asked again for the second result, the backup sources (Invidious and Piped) are asked at the same time instead of one after the other, and for 20 minutes after a block they go first and YouTube is tried only once. A cookies.txt ends this at once.
+- dl: a YouTube video that YouTube blocks now comes through the same Invidious servers as play: the best picture up to 720p and the sound joined into one mp4 (or a ready-made mp4 when there is no ffmpeg). Other sites are unchanged.
+
 5AFFUL V6 v1.6.4 - songs without cookies more often
 - play: when YouTube blocks the server and the Piped servers give no audio, the song now comes through a public Invidious server (no cookies needed). The current list of servers is fetched by itself; your own: INVIDIOUS_INSTANCES.
 
