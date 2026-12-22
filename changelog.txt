@@ -1,3 +1,6 @@
+5AFFUL V6 v1.6.7 - the new song and video sources go first
+- play, dl and ytsearch: the free services and mirrors are now tried first for YouTube songs and videos, and YouTube itself last (it often blocks servers, even with cookies). Other sites are unchanged.
+
 5AFFUL V6 v1.6.6 - songs and videos without cookies, three more sources
 - play, dl and ytsearch: when YouTube blocks the server, songs and videos now also come through free download services (no key, no cookies; only the video link is sent to them). They take turns, the one that worked last goes first, and only a real mp3 or mp4 is accepted.
 - ytsearch video/audio now uses the backup sources too; before, it just failed when YouTube blocked the server.

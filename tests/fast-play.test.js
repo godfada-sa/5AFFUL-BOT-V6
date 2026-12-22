@@ -59,17 +59,14 @@ test.afterEach(() => {
   global.fetch = real.fetch;
 });
 
-test('play: once YouTube says "blocked", the second result is NOT tried on YouTube; the mirrors get it at once', async () => {
-  const { play, log } = setup();
-  const c = ctx('rema calm down');
-  await play.run(c.args);
+test('play: once YouTube says "blocked", the second result is NOT tried on YouTube', async () => {
+  const { play, log } = setup({ inv: 'fail' });
+  await play.run(ctx('rema calm down').args);
   assert.deepStrictEqual(log.steps.filter((s) => s.startsWith('yt')), [`yt ${A.url}`]);
-  assert.ok(log.steps.includes(`inv ${A.id}`));
-  assert.ok(c.sent.some((m) => m.audio), 'the song arrived');
 });
 
-test('play: while YouTube is known to block, the mirrors go FIRST and YouTube is not asked at all when they work', async () => {
-  const { play, log } = setup({ blocked: true });
+test('play: the other sources go FIRST, even when YouTube would work, and YouTube is not asked at all when they work', async () => {
+  const { play, log } = setup({ youtube: 'ok' });
   const c = ctx('rema calm down');
   await play.run(c.args);
   assert.strictEqual(log.steps[0], `inv ${A.id}`);
@@ -87,15 +84,16 @@ test('play: Piped and Invidious are asked at the same time, not one after the ot
   release();
 });
 
-test('play: while blocked and every mirror fails, YouTube is still tried once at the end', async () => {
-  const { play, log } = setup({ blocked: true, inv: 'fail' });
+test('play: when every other source fails for both results, YouTube is tried at the end', async () => {
+  const { play, log } = setup({ inv: 'fail' });
   const c = ctx('rema calm down');
   await play.run(c.args);
-  assert.deepStrictEqual(log.steps.filter((s) => s.startsWith('yt')), [`yt ${A.url}`]);
+  assert.strictEqual(log.steps[log.steps.length - 1], `yt ${A.url}`);
+  assert.ok(log.steps.includes(`inv ${B.id}`));
   assert.match(c.replies.join('\n'), /ytcookies/);
 });
 
-test('play: a YouTube link while blocked goes to the mirrors first; a "too long" from them is said plainly', async () => {
+test('play: a YouTube link goes to the other sources first; a "too long" from them is said plainly', async () => {
   let { play, log } = setup({ blocked: true });
   let c = ctx('https://youtu.be/AAAAAAAAAAA');
   await play.run(c.args);
@@ -107,50 +105,58 @@ test('play: a YouTube link while blocked goes to the mirrors first; a "too long"
   assert.match(c.replies.join('\n'), /longer than 60 minutes/);
 });
 
-test('play: when YouTube works nothing changes, the mirrors are never asked', async () => {
+test('play: when the other sources fail and YouTube works, the song still arrives', async () => {
+  const { play } = setup({ youtube: 'ok', inv: 'fail' });
+  const c = ctx('rema calm down');
+  await play.run(c.args);
+  assert.ok(c.sent.some((m) => m.audio));
+});
+
+test('play: a link to another site never goes to the YouTube sources', async () => {
   const { play, log } = setup({ youtube: 'ok' });
-  await play.run(ctx('rema calm down').args);
-  assert.deepStrictEqual(log.steps, [`yt ${A.url}`]);
+  await play.run(ctx('https://www.tiktok.com/@x/video/1').args);
+  assert.deepStrictEqual(log.steps, ['yt https://www.tiktok.com/@x/video/1']);
 });
 
 // ------------------------------------------------------------------ dl
-function setupDl({ blocked = false, youtube = 'block' } = {}) {
+function setupDl({ youtube = 'block', inv = 'ok' } = {}) {
   const log = { steps: [] };
-  ytdlp.youtubeBlocked = () => blocked;
   ytsearch.search = async () => [A];
   ytdlp.downloadVideo = async (target) => {
     log.steps.push(`yt ${target}`);
     if (youtube === 'ok') return { buffer: Buffer.from('v'), ext: '.mp4', mimetype: 'video/mp4', title: 'T' };
     throw Object.assign(new Error('YouTube blocked this server'), { code: youtube === 'gone' ? 'GONE' : 'BOT_BLOCK' });
   };
-  invidious.getVideo = async (id, o) => { log.steps.push(`inv ${id} ${o.maxSeconds}`); return { buffer: Buffer.from('v'), ext: '.mp4', mimetype: 'video/mp4', title: 'Calm Down', artist: 'Rema', duration: '3:59' }; };
+  invidious.getVideo = async (id, o) => { log.steps.push(`inv ${id} ${o.maxSeconds}`); if (inv === 'fail') throw new Error('down'); return { buffer: Buffer.from('v'), ext: '.mp4', mimetype: 'video/mp4', title: 'Calm Down', artist: 'Rema', duration: '3:59' }; };
   delete require.cache[require.resolve('../commands/dl')];
   return { dl: require('../commands/dl'), log };
 }
 
-test('dl: a YouTube link that YouTube blocks comes through the mirrors as an mp4 video', async () => {
+test('dl: a YouTube link comes through the other sources as an mp4 video, without asking YouTube', async () => {
   const { dl, log } = setupDl();
   const c = ctx('https://www.youtube.com/watch?v=AAAAAAAAAAA');
   await dl.run(c.args);
-  assert.deepStrictEqual(log.steps, ['yt https://www.youtube.com/watch?v=AAAAAAAAAAA', `inv ${A.id} 1800`]);
+  assert.deepStrictEqual(log.steps, [`inv ${A.id} 1800`]);
   assert.ok(c.sent.some((m) => m.video && m.mimetype === 'video/mp4' && /Calm Down/.test(m.caption)));
 });
 
-test('dl: a name is looked up on YouTube, and while blocked the mirrors go first', async () => {
-  const { dl, log } = setupDl({ blocked: true });
+test('dl: a name is looked up on YouTube and comes through the other sources', async () => {
+  const { dl, log } = setupDl();
   const c = ctx('rema calm down');
   await dl.run(c.args);
   assert.deepStrictEqual(log.steps, [`inv ${A.id} 1800`]);
   assert.ok(c.sent.some((m) => m.video));
 });
 
-test('dl: other sites never use the YouTube mirrors, and a removed video is not retried there', async () => {
+test('dl: other sites never use the YouTube sources; when those fail, YouTube itself is tried last', async () => {
   let { dl, log } = setupDl();
   await dl.run(ctx('https://www.tiktok.com/@x/video/1').args);
   assert.deepStrictEqual(log.steps, ['yt https://www.tiktok.com/@x/video/1']);
-  ({ dl, log } = setupDl({ youtube: 'gone' }));
-  await dl.run(ctx('https://youtu.be/AAAAAAAAAAA').args);
-  assert.deepStrictEqual(log.steps, ['yt https://youtu.be/AAAAAAAAAAA']);
+  ({ dl, log } = setupDl({ youtube: 'ok', inv: 'fail' }));
+  const c = ctx('https://youtu.be/AAAAAAAAAAA');
+  await dl.run(c.args);
+  assert.deepStrictEqual(log.steps, [`inv ${A.id} 1800`, 'yt https://youtu.be/AAAAAAAAAAA']);
+  assert.ok(c.sent.some((m) => m.video));
 });
 
 // ------------------------------------------------------------------ Invidious video
