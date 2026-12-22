@@ -1,3 +1,8 @@
+5AFFUL V6 v1.6.6 - songs and videos without cookies, three more sources
+- play, dl and ytsearch: when YouTube blocks the server, songs and videos now also come through free download services (no key, no cookies; only the video link is sent to them). They take turns, the one that worked last goes first, and only a real mp3 or mp4 is accepted.
+- ytsearch video/audio now uses the backup sources too; before, it just failed when YouTube blocked the server.
+- Videos from the backup sources that some phones cannot play (VP9, AV1) are converted to h264.
+
 5AFFUL V6 v1.6.5 - faster play, dl gets the same backup sources
 - play is faster when YouTube blocks the server: once YouTube says "blocked", it is not asked again for the second result, the backup sources (Invidious and Piped) are asked at the same time instead of one after the other, and for 20 minutes after a block they go first and YouTube is tried only once. A cookies.txt ends this at once.
 - dl: a YouTube video that YouTube blocks now comes through the same Invidious servers as play: the best picture up to 720p and the sound joined into one mp4 (or a ready-made mp4 when there is no ffmpeg). Other sites are unchanged.

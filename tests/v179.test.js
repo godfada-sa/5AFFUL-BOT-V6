@@ -112,6 +112,7 @@ function loadPlay(stubs) {
   ytdlp.downloadAudio = async (url) => { log.push(`download ${url}`); return { buffer: Buffer.from('x'), mimetype: 'audio/mp4', title: 'Calm Down', artist: 'Rema', duration: '3:59', url }; };
   require('../core/piped').getAudio = async () => { throw new Error('no piped in tests'); };
   require('../core/invidious').getAudio = async () => { throw new Error('no invidious in tests'); };
+  require('../core/freeapis').getAudio = async () => { throw new Error('no free services in tests'); };
   delete require.cache[require.resolve('../commands/play')];
   return { play: require('../commands/play'), log };
 }

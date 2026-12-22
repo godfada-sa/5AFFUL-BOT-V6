@@ -14,6 +14,9 @@ const ytdlp = require('../core/ytdlp');
 const ytsearch = require('../core/ytsearch');
 const piped = require('../core/piped');
 const invidious = require('../core/invidious');
+const freeapis = require('../core/freeapis');
+freeapis.getAudio = async () => { throw new Error('free services down'); };
+freeapis.getVideo = async () => { throw new Error('free services down'); };
 const audius = require('../core/audius');
 
 const real = { getAudio: invidious.getAudio, getVideo: invidious.getVideo, fetch: global.fetch, blocked: ytdlp.youtubeBlocked };
