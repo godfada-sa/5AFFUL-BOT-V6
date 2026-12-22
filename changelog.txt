@@ -1,3 +1,6 @@
+5AFFUL V6 v1.6.4 - songs without cookies more often
+- play: when YouTube blocks the server and the Piped servers give no audio, the song now comes through a public Invidious server (no cookies needed). The current list of servers is fetched by itself; your own: INVIDIOUS_INSTANCES.
+
 5AFFUL V6 v1.6.3 - anti-edit and auto tag in the dashboard, stay signed in
 - ADDED: "Show what edited messages said before" in the dashboard (Settings, Deleted and edited messages): an on/off switch for the antiedit feature. It stays off until you switch it on.
 - ADDED: "Tag everyone silently when I write in a group" in the dashboard (Settings, Automation): autotag for all groups.

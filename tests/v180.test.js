@@ -186,6 +186,7 @@ function loadPlay({ results, flat = [] }) {
   ytdlp.searchFlat = async () => flat;
   ytdlp.downloadAudio = async (url) => { log.downloads.push(url); return { buffer: Buffer.from('x'), mimetype: 'audio/mp4', title: 'T', artist: 'A', duration: '3:00', url }; };
   piped.getAudio = async () => { throw new Error('no piped in tests'); };
+  require('../core/invidious').getAudio = async () => { throw new Error('no invidious in tests'); };
   audius.search = async () => [];
   delete require.cache[require.resolve('../commands/play')];
   return { play: require('../commands/play'), log };
