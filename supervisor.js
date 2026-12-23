@@ -2,7 +2,7 @@
 // It has three jobs:
 //  1) Normal start: it launches the bot as a "child" process and watches it.
 //  2) If the bot asks for a restart (after an update or !restart), it starts it again.
-//  3) If a fresh update crashes the bot on start, it puts the previous version back.
+//  3) If a fresh update stops the bot on start twice, it puts the previous version back (core/rollback.js).
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -10,41 +10,20 @@ require('./core/envfile').load(); // optional config.env (SESSION_ID, PREFIX, ..
 if (process.env.FLASH_CHILD !== '1') require('./launcher').apply(process.env); // DEVICE_COUNT / _2 settings -> the accounts below
 require('./core/legacyclean').run(__dirname); // files of removed features that an old updater left behind go before the bot loads its commands
 const { RESTART_CODE } = require('./core/restart');
-const bootnote = require('./core/bootnote');
+const rollback = require('./core/rollback');
 
 const ROOT = __dirname;
-const RB = path.join(ROOT, 'data', 'rollback');
-
-function tryRollback() {
-  try {
-    const pending = path.join(RB, 'pending');
-    if (!fs.existsSync(pending)) return false;
-    const age = Date.now() - Number(fs.readFileSync(pending, 'utf8'));
-    fs.rmSync(pending, { force: true });
-    if (!(age >= 0 && age < 10 * 60 * 1000)) return false; // only right after an update
-
-    const manifest = JSON.parse(fs.readFileSync(path.join(RB, 'manifest.json'), 'utf8'));
-    fs.cpSync(path.join(RB, 'files'), ROOT, { recursive: true, force: true });
-    for (const rel of manifest.created || []) {
-      if (!rel.includes('..')) fs.rmSync(path.join(ROOT, rel), { force: true });
-    }
-    fs.writeFileSync(path.join(RB, 'skip-version'), String(manifest.to));
-    bootnote.write({ type: 'rollback', from: manifest.to, to: manifest.from }); // the owner is told once the bot is back
-    console.log(`\n↩️ The update to v${manifest.to} crashed on start. Went back to v${manifest.from}.\n`);
-    return true;
-  } catch (err) {
-    console.error('Rollback failed:', err.message);
-    return false;
-  }
-}
 
 if (process.env.FLASH_CHILD === '1') {
+  // an error while the files load ends the process: say why first (later on core/boot.js survives single errors)
+  process.on('uncaughtExceptionMonitor', (err) => { if (!process.listenerCount('uncaughtException')) rollback.note(ROOT, err); });
   require('./core/legacyclean').run(__dirname); // after an update the old supervisor starts this new bot: the clean-up must run here too
   require('./core/integrity').enforce();
   require('./core/boot')
     .start()
     .catch((err) => {
       console.error('Could not start:', err);
+      rollback.note(ROOT, err);
       process.exit(1);
     });
 } else {
@@ -148,12 +127,12 @@ if (process.env.FLASH_CHILD === '1') {
         env: { ...process.env, FLASH_CHILD: '1' },
       });
 
-      child.on('exit', (code) => {
+      child.on('exit', (code, signal) => {
         child = null;
         if (halted) return;
         if (code === 43) process.exit(43); // the bot name was changed: stop (no restart, no rollback)
         if (code === RESTART_CODE) return restartSoon();
-        if (code !== 0 && tryRollback()) return restartSoon();
+        if (code !== 0 && rollback.stopped(ROOT, code, signal)) return restartSoon();
         process.exit(code ?? 1);
       });
     };
@@ -214,7 +193,7 @@ if (process.env.FLASH_CHILD === '1') {
         pipeLines(child.stdout, process.stdout, `[${st.acc.name}] `);
         pipeLines(child.stderr, process.stderr, `[${st.acc.name}] `);
       }
-      child.on('exit', (code) => {
+      child.on('exit', (code, signal) => {
         st.child = null;
         if (st.expected || stopping) return afterExit();
         if (code === 43) { // the bot name was changed: stop everything
@@ -222,7 +201,7 @@ if (process.env.FLASH_CHILD === '1') {
           return;
         }
         if (code === RESTART_CODE) return restartAll(); // an update or a restart changes the shared files: every account restarts
-        if (code !== 0 && tryRollback()) return restartAll();
+        if (code !== 0 && rollback.stopped(ROOT, code, signal)) return restartAll();
         if (code === 0) { // that account was stopped on purpose; the others keep running
           st.stoppedClean = true;
           console.log(`[${st.acc.name}] stopped.`);

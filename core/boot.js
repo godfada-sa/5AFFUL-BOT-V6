@@ -56,6 +56,7 @@ async function start() {
   // One bot per data folder: a second copy would overwrite the first one's saved settings and records
   if (!(await require('./lock').acquire())) {
     console.error('❌ Another copy of the bot is running with the same data folder. This copy stops so the saved data is not overwritten.');
+    require('./rollback').note(require('./paths').ROOT, 'Another copy of the bot was running');
     process.exit(1);
   }
 

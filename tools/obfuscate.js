@@ -36,6 +36,7 @@ const READABLE_FILES = new Set([
   'core/accounts.js',
   'core/paths.js',
   'core/restart.js',
+  'core/rollback.js',
   'core/integrity.js',
   'core/updater.js',
   'core/legacyclean.js',

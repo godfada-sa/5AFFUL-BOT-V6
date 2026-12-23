@@ -1,3 +1,7 @@
+5AFFUL V6 v1.6.8 - safer updates
+- When a new version stops on start, the bot tries it once more before it goes back to the old version.
+- An update that failed can be tried again with help from 5AFFUL, and the bot reports what went wrong (the kind of error only, never your chats or number).
+
 5AFFUL V6 v1.6.7 - the new song and video sources go first
 - play, dl and ytsearch: the free services and mirrors are now tried first for YouTube songs and videos, and YouTube itself last (it often blocks servers, even with cookies). Other sites are unchanged.
 

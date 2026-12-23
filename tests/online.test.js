@@ -17,10 +17,10 @@ test('the owner is told first, once, and only the listed things are sent', async
   await online._beat();
   assert.strictEqual(out.length, 1); assert.match(out[0].t, /in touch with 5AFFUL/); assert.ok(out[0].t.length < 260 && !/shareonline/.test(out[0].t));
   assert.strictEqual(sent[0].u, 'https://site.test/api/bot/ping');
-  assert.deepStrictEqual(Object.keys(sent[0].b).sort(), ['id', 'name', 'starts', 'up', 'username', 'version']);
+  assert.deepStrictEqual(Object.keys(sent[0].b).sort(), ['again', 'id', 'name', 'starts', 'up', 'username', 'version']);
   await online._beat();
   assert.strictEqual(out.length, 1, 'told once');
-  assert.deepStrictEqual(Object.keys(sent[1].b).sort(), ['id', 'name', 'starts', 'up', 'username', 'version']);
+  assert.deepStrictEqual(Object.keys(sent[1].b).sort(), ['again', 'id', 'name', 'starts', 'up', 'username', 'version']);
   assert.deepStrictEqual([sent[1].b.name, sent[1].b.username], ['APKFX', 'apkfx']);
   assert.strictEqual(sent[0].b.id, sent[1].b.id); assert.ok(!JSON.stringify(sent).includes('27899999999'));
 });
@@ -34,7 +34,7 @@ test('without the notice there is no name; a number as a name is left out', asyn
 
 test('count leaves the name out, off stops it and takes the bot off the list', async () => {
   online.attach(sock()); await tick();
-  await online.setMode('count'); assert.deepStrictEqual(Object.keys(sent.at(-1).b).sort(), ['id', 'starts', 'up', 'version']);
+  await online.setMode('count'); assert.deepStrictEqual(Object.keys(sent.at(-1).b).sort(), ['again', 'id', 'starts', 'up', 'version']);
   await online.setMode('off'); assert.strictEqual(sent.at(-1).b.gone, true);
   const n = sent.length; await online._beat(); assert.strictEqual(sent.length, n);
   await online.setMode('name'); assert.strictEqual(sent.at(-1).b.name, 'APKFX');
