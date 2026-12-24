@@ -1,3 +1,6 @@
+5AFFUL V6 v1.7.1 - more Instagram links work
+- NEW: Instagram posts that want a login are looked up through the 5AFFUL site, without a key of your own. The site gets the link of the post, not who asked for it.
+
 5AFFUL V6 v1.7.0 - Instagram works again, anti-bot for all chats
 - FIXED: ig and dl did not download Instagram videos. Videos from other sites that do not say how long they are were skipped too.
 - NEW: Instagram photos and whole albums: every picture and video of the post is sent.
