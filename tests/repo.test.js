@@ -1,6 +1,6 @@
 'use strict';
 
-// .repo: the deploy card sends the Safful image and the deploy link in one message.
+// .repo: the deploy card sends the Safful image and the pair site link in one message.
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -16,7 +16,7 @@ const run = (sock) => cmd.run({
   reply: async () => { throw new Error('the card should not fall back to text when the image exists'); },
 });
 
-test('repo: one card with the Safful image and the deploy link', async () => {
+test('repo: one card with the Safful image and the pair site link', async () => {
   const sent = [];
   await run({ sendMessage: async (jid, content, opts) => { sent.push({ jid, content, opts }); } });
   assert.strictEqual(sent.length, 1);
@@ -27,8 +27,8 @@ test('repo: one card with the Safful image and the deploy link', async () => {
   assert.strictEqual(content.image[1], 0xd8, 'it is a JPEG (second byte)');
   assert.strictEqual(content.mimetype, 'image/jpeg');
   assert.match(content.caption, /GRANTED/, 'the terminal look');
-  assert.match(content.caption, /DEPLOY-5AFFUL-V6/);
-  assert.match(content.caption, /git clone https:\/\/github\.com\/godfada-sa\/DEPLOY-5AFFUL-V6\.git/);
+  assert.ok(content.caption.includes(require('../config').pairSiteUrl), 'the pair site link');
+  assert.doesNotMatch(content.caption + cmd.description, /github|git clone/i, 'no GitHub link');
   assert.strictEqual(opts.quoted.key.id, 'REPO1', 'the card answers the command');
 });
 

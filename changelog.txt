@@ -1,3 +1,6 @@
+5AFFUL V6 v1.6.9 - deploy opens the pair site
+- .deploy and .repo now give the pair site link and the steps to start your own bot.
+
 5AFFUL V6 v1.6.8 - safer updates
 - When a new version stops on start, the bot tries it once more before it goes back to the old version.
 - An update that failed can be tried again with help from 5AFFUL, and the bot reports what went wrong (the kind of error only, never your chats or number).
