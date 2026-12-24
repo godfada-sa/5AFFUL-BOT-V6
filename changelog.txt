@@ -1,3 +1,9 @@
+5AFFUL V6 v1.7.0 - Instagram works again, anti-bot for all chats
+- FIXED: ig and dl did not download Instagram videos. Videos from other sites that do not say how long they are were skipped too.
+- NEW: Instagram photos and whole albums: every picture and video of the post is sent.
+- NEW: Instagram links go through RapidAPI first when you give a key, also for posts that need a login. Give your key with .setapi rapidapi <key> or in the dashboard (Settings, Downloads).
+- NEW: Anti-bot for all chats in the dashboard (Settings, Anti-bot): Off, DMs, Groups or All. Bots in your DMs are ignored or blocked. Off until you switch it on.
+
 5AFFUL V6 v1.6.9 - deploy opens the pair site
 - .deploy and .repo now give the pair site link and the steps to start your own bot.
 

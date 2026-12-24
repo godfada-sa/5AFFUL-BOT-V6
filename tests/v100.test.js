@@ -46,6 +46,7 @@ for (const [file, good, bad, key] of [['tiktok', 'https://vm.tiktok.com/ZMabc/',
     const cmd = require(`../commands/${file}`);
     const real = ytdlp.downloadVideo;
     const calls = [];
+    const page = require('../core/instagram'); const look = page.look; page.look = async () => null; // the public page has nothing: yt-dlp is next
     ytdlp.downloadVideo = async (target, opts) => { calls.push({ target, opts }); return { buffer: Buffer.from('v'), ext: '.mp4', mimetype: 'video/mp4', title: 'T', artist: 'A', duration: '0:10' }; };
     try {
       const wrong = fakeCtx({ rest: bad });
@@ -62,6 +63,7 @@ for (const [file, good, bad, key] of [['tiktok', 'https://vm.tiktok.com/ZMabc/',
       if (key) assert.strictEqual(calls[0].opts[key], true, 'the clean (no watermark) format is asked for');
       assert.ok(ok.out.sent[0].content.video, 'the video is sent');
     } finally {
+      page.look = look;
       ytdlp.downloadVideo = real;
     }
   });
