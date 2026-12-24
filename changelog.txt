@@ -1,3 +1,7 @@
+5AFFUL V6 v1.7.2 - logins for Instagram and other sites
+- NEW: a login for posts that want one (Instagram, Facebook, TikTok, X): send a cookies.txt with .ytcookies. Sites are kept side by side, and only you can use the logins until you change it.
+- Instagram downloads need no key: the RapidAPI key setting is gone, and links are no longer sent to the 5AFFUL site.
+
 5AFFUL V6 v1.7.1 - more Instagram links work
 - NEW: Instagram posts that want a login are looked up through the 5AFFUL site, without a key of your own. The site gets the link of the post, not who asked for it.
 
