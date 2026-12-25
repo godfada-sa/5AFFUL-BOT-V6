@@ -1,3 +1,7 @@
+5AFFUL V6 v1.7.3 - statuses in groups and from channels
+- NEW: auto view also views statuses that people post in groups, and statuses from channels you follow.
+- FIXED: broken symbols in the text of saved statuses.
+
 5AFFUL V6 v1.7.2 - logins for Instagram and other sites
 - NEW: a login for posts that want one (Instagram, Facebook, TikTok, X): send a cookies.txt with .ytcookies. Sites are kept side by side, and only you can use the logins until you change it.
 - Instagram downloads need no key: the RapidAPI key setting is gone, and links are no longer sent to the 5AFFUL site.

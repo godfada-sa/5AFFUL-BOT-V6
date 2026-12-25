@@ -398,7 +398,7 @@ async function autoUpdateOnStart() {
       return false;
     }
     if (!info.available) {
-      console.log(`âœ… ${brand.botName} v${info.current} is up to date.`);
+      console.log(`✅ ${brand.botName} v${info.current} is up to date.`);
       return false;
     }
     let skip = '';
@@ -411,7 +411,7 @@ async function autoUpdateOnStart() {
       console.log(`Skipping v${info.latest}: it crashed on this bot before.`);
       return false;
     }
-    console.log(`â¬‡ï¸ Updating v${info.current} -> v${info.latest}...`);
+    console.log(`⬇️ Updating v${info.current} -> v${info.latest}...`);
     const result = await applyUpdate(info);
     if (result.version === info.current) return false;
     // the new copy tells the owner "update complete" as soon as it is connected

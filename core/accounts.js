@@ -102,7 +102,7 @@ function load(root, env = process.env) {
         acc.autoId = !acc.main; // other accounts get it in their own session_id.txt
       }
     }
-    for (const name of auto.news) notes.push(`âž• New session ID found: the account "${name}" was created (folder accounts/${name}/) and is starting.`);
+    for (const name of auto.news) notes.push(`➕ New session ID found: the account "${name}" was created (folder accounts/${name}/) and is starting.`);
   }
   if (!read && !auto) return null;
   if (!accounts.length) problems.push('No account is switched on, so the bot starts in the normal single way.');
@@ -169,7 +169,7 @@ function quarantineDuplicateSession(acc, root = path.join(__dirname, '..')) {
 function prepare(acc) {
   const duplicate = quarantineDuplicateSession(acc);
   if (duplicate) {
-    console.log(`âš ï¸ Account "${acc.name}" had a copy of the main login. It was moved aside to ${duplicate}; that device needs its own SESSION_ID.`);
+    console.log(`⚠️ Account "${acc.name}" had a copy of the main login. It was moved aside to ${duplicate}; that device needs its own SESSION_ID.`);
   }
   for (const d of [acc.dataDir, acc.sessionDir]) fs.mkdirSync(d, { recursive: true });
   try {
@@ -189,7 +189,7 @@ function prepare(acc) {
         }
       }
       if (!sessionid.readFile(acc.sessionIdFile)) {
-        console.log(`âš ï¸ Could not write the session ID of account "${acc.name}" to ${acc.sessionIdFile}.`);
+        console.log(`⚠️ Could not write the session ID of account "${acc.name}" to ${acc.sessionIdFile}.`);
       }
     }
   } catch (err) {
