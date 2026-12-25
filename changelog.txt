@@ -1,6 +1,8 @@
-5AFFUL V6 v1.8.0 - tap menus and signed updates
+5AFFUL V6 v1.8.1 - tap menus, signed updates and a lighter bot
 - NEW: the menu comes with a list to tap: pick a category, then a command. The written menu stays, and the dashboard can switch the list off (Settings > Commands and answers > Tap menu).
 - NEW: signed updates. The bot installs an update only when the maker of 5AFFUL signed it, so changed files on GitHub are refused.
+- FASTER: the bot starts in half the time and needs about 25 MB less memory. The PDF, football and QR tools are loaded when somebody first uses them.
+- FIXED: pdf2img and pdfcompress left out the text of many PDFs (those that only name a common font such as Arial).
 - fixtures needs no key any more.
 - FIXED: deploy said the file must be started within 5 minutes. It keeps working.
 
