@@ -121,3 +121,53 @@ test('the package.json that gets published carries no BOM (a BOM breaks .update)
   const buf = fs.readFileSync(path.join(__dirname, '..', 'package.json'));
   assert.notDeepStrictEqual([...buf.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'strip the BOM before publishing');
 });
+
+// GitHub, played by a table of files. Everything else is "not found"
+async function withGitHub(files, run) {
+  const real = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (url) => {
+    const name = String(url).split('?')[0].replace(/^https:\/\/raw\.githubusercontent\.com\/someone\/Bot\//, '');
+    asked.push(name);
+    return name in files ? new Response(files[name], { status: 200 }) : new Response('nope', { status: 404 });
+  };
+  process.env.UPDATE_REPO = 'someone/Bot';
+  try {
+    return await run(asked);
+  } finally {
+    globalThis.fetch = real;
+    delete process.env.UPDATE_REPO;
+  }
+}
+
+test('the zip in the repo is found when the files are not there (it asked for a name that did not exist)', async () => {
+  const { getLatest } = require('../core/updater');
+  const AdmZip = require('adm-zip');
+  const zip = new AdmZip();
+  zip.addFile('bot/package.json', Buffer.from('{"version":"9.9.9"}'));
+  const info = await withGitHub({ 'main/safful-latest.zip': zip.toBuffer() }, () => getLatest());
+  assert.deepStrictEqual([info.ok, info.latest, info.source, info.available], [true, '9.9.9', 'repo', true]);
+});
+
+test('an older version is offered only when the maker signed it later than the one installed here', async () => {
+  const { getLatest } = require('../core/updater');
+  const signed = require('../core/signed');
+  const keep = signed.installedAt;
+  const old = { 'main/package.json': '{"version":"0.0.1"}', 'main/changelog.txt': 'old' };
+  try {
+    signed.installedAt = () => 0;
+    assert.strictEqual((await withGitHub(old, () => getLatest())).available, true, 'a bot without a signature: as before');
+    signed.installedAt = () => 1000;
+    const ask = async (list) => (await withGitHub(list === undefined ? old : { ...old, 'main/release.json': list }, () => getLatest())).available;
+    assert.strictEqual(await ask(undefined), false, 'the others still have a version from before signatures');
+    assert.strictEqual(await ask('{"time":1000}'), false);
+    assert.strictEqual(await ask('{oops'), false);
+    assert.strictEqual(await ask('{"time":1001}'), true);
+    await withGitHub({ 'main/package.json': '{"version":"99.0.0"}' }, async (asked) => {
+      assert.strictEqual((await getLatest()).available, true);
+      assert.ok(!asked.includes('main/release.json'), 'a newer version needs no extra question');
+    });
+  } finally {
+    signed.installedAt = keep;
+  }
+});

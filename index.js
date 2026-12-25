@@ -55,7 +55,8 @@ const http = require('http');
 const https = require('https');
 const { spawn } = require('child_process');
 
-const ARCHIVE_URL = (process.env.BOT_ARCHIVE_URL || 'https://github.com/godfada-sa/5AFFUL-BOT-V6').trim();
+const OFFICIAL = 'https://github.com/godfada-sa/5AFFUL-BOT-V6';
+const ARCHIVE_URL = (process.env.BOT_ARCHIVE_URL || OFFICIAL).trim();
 const PAIR_SITE = (process.env.PAIR_SITE_URL || 'https://fiveafful-pair.onrender.com').trim();
 const ROOT = __dirname;
 const MARKER = path.join(ROOT, 'data', '.installed.json');
@@ -469,7 +470,44 @@ function normalizeName(name) {
   return out;
 }
 
-function unpack(entries) {
+// ----- the maker's signature (same rules as core/signed.js in the bot) -----
+// release.json lists every file of a release with its SHA-256, and release.sig is the maker's signature over that list. The private key
+// is not on GitHub, so files that somebody else changed there are refused before anything is written.
+const SIGNING_KEYS = [
+  'MCowBQYDK2VwAyEAiYlVwFjMY9b6QD5GgDSwNMN13WDJYp3g54ahL1wJchc=',
+  'MCowBQYDK2VwAyEAD9ImnvVS8TCXt71zZD7H9I5uD/ezwH6qKpdT1pc2A44=',
+];
+
+function signatureProblem(files) {
+  const all = new Map(files.map((file) => [file.name, file.data]));
+  const list = all.get('release.json');
+  const signature = Buffer.from(String(all.get('release.sig') || '').trim(), 'base64');
+  const signed = list && signature.length === 64 && SIGNING_KEYS.some((key) => {
+    try {
+      return crypto.verify(null, list, crypto.createPublicKey({ key: Buffer.from(key, 'base64'), format: 'der', type: 'spki' }), signature);
+    } catch (err) {
+      return false;
+    }
+  });
+  if (!signed) return 'it is not signed by the maker of 5AFFUL V6';
+  const release = JSON.parse(list.toString('utf8'));
+  let before = 0;
+  try {
+    before = Number(JSON.parse(fs.readFileSync(path.join(ROOT, 'release.json'), 'utf8')).time) || 0;
+  } catch (err) {
+    before = 0; // nothing installed yet, or a version from before signatures
+  }
+  if (release.name !== '5afful-v6' || !(release.time >= before)) return 'it is older than the version on this panel';
+  all.delete('release.json');
+  all.delete('release.sig');
+  const listed = release.files || {};
+  const same = [...all].every(([name, data]) => Object.hasOwn(listed, name) && listed[name] === crypto.createHash('sha256').update(data).digest('hex'));
+  if (!same || all.size !== Object.keys(listed).length || files.length !== all.size + 2) return 'its files do not match its signature';
+  return '';
+}
+
+// the files of the archive, without the folder they are in
+function filesOf(entries) {
   const named = entries
     .map((entry) => ({ name: normalizeName(entry.name), data: entry.data }))
     .filter((entry) => entry.name);
@@ -477,10 +515,13 @@ function unpack(entries) {
   const first = named.length ? named[0].name.split('/')[0] : '';
   const singleRoot = first && named.every((entry) => entry.name.startsWith(`${first}/`)) && !named.some((entry) => !entry.name.includes('/'));
 
+  return named.map((entry) => ({ name: singleRoot ? entry.name.slice(first.length + 1) : entry.name, data: entry.data }));
+}
+
+function unpack(files) {
   const written = [];
   const kept = [];
-  for (const entry of named) {
-    const name = singleRoot ? entry.name.slice(first.length + 1) : entry.name;
+  for (const { name, data } of files) {
     if (!name) continue;
     if (PROTECTED.some((rule) => rule.test(name))) {
       kept.push(name);
@@ -489,7 +530,7 @@ function unpack(entries) {
     const target = path.join(ROOT, name);
     if (target !== ROOT && !target.startsWith(ROOT + path.sep)) continue;
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, entry.data);
+    fs.writeFileSync(target, data);
     written.push(name);
   }
   return { written, kept };
@@ -541,9 +582,18 @@ async function install() {
       log(`downloaded ${(raw.length / 1024 / 1024).toFixed(1)} MB`);
       const entries = raw[0] === 0x50 && raw[1] === 0x4b ? parseZip(raw) : parseTar(raw);
       if (!entries.length) fail('the archive is empty');
-      const { written, kept } = unpack(entries);
-      log(`installed ${written.length} files`);
-      if (kept.length) log(`kept your own ${kept.length} file(s) (session, data, config)`);
+      const files = filesOf(entries);
+      const official = link.toLowerCase().includes(new URL(OFFICIAL).pathname.toLowerCase());
+      const problem = official ? signatureProblem(files) : '';
+      if (problem && !present) fail(`the download was refused: ${problem}. Nothing was installed.`);
+      if (!official) log('this is your own archive link, so the maker\'s signature is not checked');
+      if (problem) {
+        log(`the download was refused: ${problem}. Using the installed files.`);
+      } else {
+        const { written, kept } = unpack(files);
+        log(`installed ${written.length} files`);
+        if (kept.length) log(`kept your own ${kept.length} file(s) (session, data, config)`);
+      }
       if (!installed()) fail('the archive did not contain the bot files (supervisor.js, package.json, commands/...)');
     }
   }

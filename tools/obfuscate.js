@@ -39,6 +39,7 @@ const READABLE_FILES = new Set([
   'core/rollback.js',
   'core/integrity.js',
   'core/updater.js',
+  'core/signed.js',
   'core/legacyclean.js',
 ]);
 const READABLE_DIRS = ['core/plugins/', 'tests/', 'tools/', 'examples/', 'hosting/'];

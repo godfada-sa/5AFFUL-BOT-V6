@@ -1,3 +1,9 @@
+5AFFUL V6 v1.8.0 - tap menus and signed updates
+- NEW: the menu comes with a list to tap: pick a category, then a command. The written menu stays, and the dashboard can switch the list off (Settings > Commands and answers > Tap menu).
+- NEW: signed updates. The bot installs an update only when the maker of 5AFFUL signed it, so changed files on GitHub are refused.
+- fixtures needs no key any more.
+- FIXED: deploy said the file must be started within 5 minutes. It keeps working.
+
 5AFFUL V6 v1.7.3 - statuses in groups and from channels
 - NEW: auto view also views statuses that people post in groups, and statuses from channels you follow.
 - FIXED: broken symbols in the text of saved statuses.

@@ -3,6 +3,7 @@
 //              The author only has to push the files, no zip is needed.
 //  2nd choice: the file  safful-latest.zip  in the main page of the repo
 //  3rd choice: a .zip attached to a GitHub Release
+// Wherever it comes from, only a release that the maker signed is installed (core/signed.js).
 // Never touches: config.js, session/, data/, node_modules/
 const fs = require('fs');
 const path = require('path');
@@ -11,6 +12,7 @@ const config = require('../config');
 const store = require('../whatsapp/store');
 const brand = require('./brand');
 const bootnote = require('./bootnote');
+const signed = require('./signed');
 const vm = require('vm');
 const crypto = require('crypto');
 
@@ -128,6 +130,19 @@ async function fromRepoBranch(repo) {
       throw new Error('The package.json in the repo is broken.');
     }
     if (!version) throw new Error('The package.json in the repo has no version.');
+    // An older version counts only when the maker signed it after the one that runs here (to really go back). A bot that tries a new version
+    // before the others would otherwise be offered the old one all the time, and refuse it.
+    const mine = signed.installedAt(ROOT);
+    if (mine && isNewer(localVersion(), version)) {
+      const list = await raw(signed.LIST);
+      let time = 0;
+      try {
+        time = list.ok ? Number(parseJson(await list.text()).time) || 0 : 0;
+      } catch (err) {
+        time = 0;
+      }
+      if (time <= mine) return { ...makeInfo(repo, version, '', { source: 'branch' }), available: false };
+    }
     let notes = '';
     try {
       const log = await raw('changelog.txt');
@@ -145,8 +160,8 @@ async function fromRepoFile(repo) {
   const wanted = String(readJson('update.json')?.branch || 'main');
   const branches = [...new Set([wanted, 'main', 'master'])];
 
-  for (const branch of branches) {
-    const url = `https://raw.githubusercontent.com/${repo}/${branch}/${REPO_ZIP}?t=${Date.now()}`;
+  for (const [branch, file] of branches.flatMap((b) => REPO_ZIPS.map((z) => [b, z]))) {
+    const url = `https://raw.githubusercontent.com/${repo}/${branch}/${file}?t=${Date.now()}`;
     const res = await fetch(url, {
       headers: { 'User-Agent': UA, 'Cache-Control': 'no-cache' },
       signal: AbortSignal.timeout(30000),
@@ -313,7 +328,8 @@ function removeOldFiles(entries, prefix, rootDir, rbDir) {
   return removed;
 }
 
-async function applyUpdate(info) {
+// keys: only for tests
+async function applyUpdate(info, { keys } = {}) {
   let buffer = info.buffer;
   if (!buffer) {
     const res = await fetch(info.url, {
@@ -326,6 +342,7 @@ async function applyUpdate(info) {
   }
 
   const { entries, prefix } = inspectZip(buffer);
+  signed.check(signed.fromZip(entries, prefix), { keys, after: signed.installedAt(ROOT) });
   validateEntries(entries, prefix);
   const depsOf = () => {
     const pj = readJson('package.json') || {};
