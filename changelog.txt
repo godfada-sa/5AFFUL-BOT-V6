@@ -1,3 +1,6 @@
+5AFFUL V6 v1.9.1 - sound stickers play on iPhone
+- FIXED: a sound sticker (.asticker) now plays on an iPhone too, with the play button, not only on Android. It is sent WhatsApp's own way now, and ".asticker iphone" is still there if a phone ever does not show it.
+
 5AFFUL V6 v1.9.0 - the bot can answer a call with your video or voice note
 - NEW: ".anticall answer" picks up a caller who is not trusted and plays your saved clip, then hangs up: your video on a video call, your voice note on a voice call. Turn it on here or in Settings > Calls. Off until you do; trusted numbers still ring you.
 - NEW: reply to a clip with ".anticall video" or ".anticall audio" to save it, ".anticall clear" to ring normally again, ".anticall delay <seconds>" to wait before picking up.

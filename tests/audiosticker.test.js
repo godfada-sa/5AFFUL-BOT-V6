@@ -93,7 +93,10 @@ test('asticker command: save a voice note, put it on a sticker, and fall back to
   let sent = null;
   let separately = null;
   const run = (args) => cmd.run({
-    sock: { authState: { creds: { me: { id: '999:1@s.whatsapp.net' } } } },
+    sock: {
+      authState: { creds: { me: { id: '999:1@s.whatsapp.net' } } },
+      sendMessage: async (to, content, options) => { sent = { jid: to, content, options }; return { key: { id: 'S1' } }; },
+    },
     msg: { key: { id: 'CMD1' } },
     jid: '123@g.us',
     args,
@@ -117,10 +120,9 @@ test('asticker command: save a voice note, put it on a sticker, and fall back to
     sound.sendSoundSticker = async (_sock, jid, sticker, audio, options) => { sent = { jid, sticker, audio, options }; };
     await run([]);
     assert.strictEqual(sent.jid, '123@g.us');
-    assert.strictEqual(sent.sticker.toString(), 'sticker');
-    assert.strictEqual(sent.audio.toString(), 'voice');
-    assert.strictEqual(sent.options.seconds, 2);
-    assert.strictEqual(sent.options.audioDescriptor, undefined, 'no voice-note descriptor was available here');
+    assert.strictEqual(sent.content.sticker.toString(), 'sticker');
+    assert.strictEqual(sent.content.sound.toString(), 'voice', 'the sound rides with the sticker in one official message');
+    assert.strictEqual(sent.options.quoted.key.id, 'CMD1');
 
     sound.sendSeparately = async (_sock, jid, sticker, audio, options) => { separately = { jid, sticker, audio, options }; };
     await run(['all']);
@@ -140,8 +142,8 @@ test('asticker command: save a voice note, put it on a sticker, and fall back to
     sent = null;
     await run([]);
     assert.strictEqual(kindSeen, 'video');
-    assert.strictEqual(sent.sticker.toString(), 'animated');
-    assert.strictEqual(sent.audio.toString(), 'voice');
+    assert.strictEqual(sent.content.sticker.toString(), 'animated');
+    assert.strictEqual(sent.content.sound.toString(), 'voice');
   } finally {
     Object.assign(media, { findMedia: real.findMedia, download: real.download });
     Object.assign(sound, {
@@ -205,12 +207,11 @@ test('sound sticker: the limit is 8 seconds, and a longer voice note is cut down
       sendSoundSticker: async (_sock, jid, sticker, audio, options) => { sent = { jid, sticker, audio, options }; },
     });
 
-    await cmd.run({ sock: {}, msg: { key: { id: 'C1' } }, jid: '123@g.us', args: [], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
+    await cmd.run({ sock: { sendMessage: async (to, content, options) => { sent = { content, options }; } }, msg: { key: { id: 'C1' } }, jid: '123@g.us', args: [], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
 
     assert.strictEqual(seen.toOpus.maxSeconds, 8, 'a 45 second voice note is cut to the sticker limit');
-    assert.strictEqual(sent.audio.toString(), 'cut');
-    assert.strictEqual(sent.options.seconds, 8, 'the phone is told the length it actually gets');
-    assert.strictEqual(sent.options.audioDescriptor, undefined, 'the long original descriptor is not reused');
+    assert.strictEqual(sent.content.sound.toString(), 'cut', 'the cut-down sound is what goes out');
+    assert.strictEqual(sent.content.sticker.toString(), 'wave');
   } finally {
     s.restore();
   }
@@ -236,14 +237,13 @@ test('asticker: replying to a video that has sound uses the video own sound, no 
       sendSoundSticker: async (_sock, jid, sticker, audio, options) => { sent = { sticker, audio, options }; },
     });
 
-    await cmd.run({ sock: {}, msg: { key: { id: 'C2' } }, jid: '123@g.us', args: [], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
+    await cmd.run({ sock: { sendMessage: async (to, content, options) => { sent = { content, options }; } }, msg: { key: { id: 'C2' } }, jid: '123@g.us', args: [], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
 
     assert.strictEqual(seen.extract.buffer, 'clip', 'the sound comes out of the video itself');
     assert.strictEqual(seen.extract.options.maxSeconds, 8);
     assert.strictEqual(seen.kind, 'video');
-    assert.strictEqual(sent.sticker.toString(), 'animated');
-    assert.strictEqual(sent.audio.toString(), 'vidsound');
-    assert.strictEqual(sent.options.seconds, 8);
+    assert.strictEqual(sent.content.sticker.toString(), 'animated');
+    assert.strictEqual(sent.content.sound.toString(), 'vidsound');
     assert.match(replies.join('\n'), /Reading the sound/);
   } finally {
     s.restore();
@@ -266,7 +266,7 @@ test('asticker: a video with no sound, and nothing saved, says so and sends noth
       sendSoundSticker: async () => { sent = 'sent'; },
     });
 
-    await cmd.run({ sock: {}, msg: { key: { id: 'C3' } }, jid: '123@g.us', args: [], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
+    await cmd.run({ sock: { sendMessage: async () => { sent = 'sent'; } }, msg: { key: { id: 'C3' } }, jid: '123@g.us', args: [], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
 
     assert.strictEqual(sent, null, 'no sticker is sent without a sound');
     assert.match(replies.at(-1), /no sound of its own/);
@@ -299,11 +299,10 @@ test('asticker: saved on a video uses the sound you saved instead of the video o
       sendSoundSticker: async (_sock, jid, sticker, audio, options) => { sent = { audio, options }; },
     });
 
-    await cmd.run({ sock: {}, msg: { key: { id: 'C5' } }, jid: '123@g.us', args: ['saved'], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
+    await cmd.run({ sock: { sendMessage: async (to, content, options) => { sent = { content, options }; } }, msg: { key: { id: 'C5' } }, jid: '123@g.us', args: ['saved'], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
 
     assert.strictEqual(extracted, 0, 'the video is not read for sound');
-    assert.strictEqual(sent.audio.toString(), 'voice', 'the saved sound is used');
-    assert.strictEqual(sent.options.seconds, 2);
+    assert.strictEqual(sent.content.sound.toString(), 'voice', 'the saved sound is used');
   } finally {
     s.restore();
   }
@@ -330,10 +329,9 @@ test('asticker save: a video gives up its own sound, ready to put on another sti
 
     s.media.findMedia = () => ({ kind: 'image', source: { message: { imageMessage: {} } } });
     s.media.download = async () => Buffer.from('picture');
-    await cmd.run({ sock: {}, msg: { key: { id: 'C7' } }, jid: '123@g.us', args: [], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
+    await cmd.run({ sock: { sendMessage: async (to, content, options) => { sent = { content, options }; } }, msg: { key: { id: 'C7' } }, jid: '123@g.us', args: [], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
 
-    assert.strictEqual(sent.audio.toString(), 'vidsound', 'the saved video sound lands on the picture');
-    assert.strictEqual(sent.options.seconds, 8);
+    assert.strictEqual(sent.content.sound.toString(), 'vidsound', 'the saved video sound lands on the picture');
   } finally {
     s.restore();
   }
@@ -384,11 +382,10 @@ test('asticker: "music" with no file sets the mode, and the next video goes out 
       sendSoundSticker: async (_sock, jid, sticker, audio, options) => { sent = { audio, options }; },
     });
 
-    await cmd.run({ sock: {}, msg: { key: { id: 'M2' } }, jid: '123@g.us', args: [], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
+    await cmd.run({ sock: { sendMessage: async (to, content, options) => { sent = { content, options }; } }, msg: { key: { id: 'M2' } }, jid: '123@g.us', args: [], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
 
     assert.strictEqual(seen.extract.music, true, 'the video sound is encoded as a music clip');
-    assert.strictEqual(sent.options.mimetype, 'audio/mp4');
-    assert.strictEqual(sent.options.ptt, false);
+    assert.strictEqual(sent.content.sound.toString(), 'music', 'the music clip rides with the sticker');
   } finally {
     store.updateAsticker((a) => { a.mode = 'sticker'; });
     s.restore();
@@ -428,7 +425,7 @@ test('asticker: in iphone mode every send is two messages, without typing "ios"'
       sendSoundSticker: async () => { throw new Error('the embedded path must not run in iphone mode'); },
     });
 
-    await cmd.run({ sock: {}, msg: { key: { id: 'I1' } }, jid: '123@g.us', args: [], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
+    await cmd.run({ sock: { sendMessage: async () => { throw new Error('the official path must not run in iphone mode'); } }, msg: { key: { id: 'I1' } }, jid: '123@g.us', args: [], prefix: '.', botIds: [], reply: async (text) => replies.push(text) });
 
     assert.ok(separately, 'two messages were sent');
     assert.strictEqual(separately.audio.toString(), 'vidsound');
