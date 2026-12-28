@@ -317,3 +317,17 @@ test('".call @username" says when no account has that username, and when it has 
   assert.match(lockedOut[0], /username key/);
   assert.deepStrictEqual(h.placed, []);
 });
+
+test('".call @username" ignores invisible direction marks around the username and finds the exact account', async () => {
+  ca.save('audio', Buffer.from('a'));
+  const names = require('../whatsapp/names');
+  names.learnContacts([{ id: '555000111222333@lid', username: 'safful_jnr' }]);
+  const h = harness();
+  ca.setLoaderForTests(h.loader);
+  const sock = online({ resolveUsername: async () => null });
+  const replies = await repliesFor(sock, ['\u2066@safful_jnr\u2069']);
+  assert.strictEqual(replies.length, 3);
+  assert.match(replies[0], /Calling 555000111222333/);
+  assert.match(replies[1], /answered/);
+  assert.deepStrictEqual(h.placed, [{ jid: '555000111222333@lid', options: {} }]);
+});
