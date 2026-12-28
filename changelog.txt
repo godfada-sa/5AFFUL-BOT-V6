@@ -1,3 +1,6 @@
+5AFFUL V6 v1.11.1 - .call works with WhatsApp usernames
+- NEW: ".call @username" calls the account behind a WhatsApp username, and ".call Ama" works with a name saved in your phone too.
+
 5AFFUL V6 v1.11.0 - .call tells you what happens on the call
 - NEW: when you use ".call", the bot now tells you when the person answers, when they decline, and when the call ends.
 

@@ -64,10 +64,10 @@ function harness({ after = Status.Active, endReason = { by: 'peer', reason: 'dec
   return { placed, calls, manager, loader: async () => lib };
 }
 
-function online() {
+function online(extra = {}) {
   const s = { ev: new EventEmitter() };
   s.user = { id: '27899999999:1@s.whatsapp.net' };
-  return s;
+  return Object.assign(s, extra);
 }
 
 const repliesFor = async (sock, args, extra = {}) => {
@@ -270,4 +270,50 @@ test('".call" says when the other person hangs up before the clip ends', async (
   assert.match(replies[1], /2348011117777 answered/);
   assert.match(replies[2], /Call ended/);
   assert.match(replies[2], /2348011117777 hung up/);
+});
+
+test('".call @username" calls the account behind a WhatsApp username', async () => {
+  ca.save('audio', Buffer.from('a'));
+  const h = harness();
+  ca.setLoaderForTests(h.loader);
+  const lookups = [];
+  const sock = online({
+    resolveUsername: async (u) => { lookups.push(u); return u === 'safful_jnr' ? { lid: '555000111222333@lid', username: 'safful_jnr' } : null; },
+  });
+  const replies = await repliesFor(sock, ['@safful_jnr']);
+  assert.deepStrictEqual(lookups, ['safful_jnr']);
+  assert.strictEqual(replies.length, 3);
+  assert.match(replies[0], /Calling 555000111222333/);
+  assert.match(replies[1], /555000111222333 answered/);
+  assert.match(replies[2], /Call ended/);
+  assert.deepStrictEqual(h.placed, [{ jid: '555000111222333@lid', options: {} }]);
+});
+
+test('".call @username" with video and audio picks the kind asked and calls the username', async () => {
+  ca.save('video', Buffer.from('v'), { width: 360, height: 800, sound: false });
+  ca.save('audio', Buffer.from('a'));
+  const h = harness();
+  ca.setLoaderForTests(h.loader);
+  const sock = online({ resolveUsername: async (u) => (u === 'safful_jnr' ? { lid: '555000111222333@lid', username: 'safful_jnr' } : null) });
+  const replies = await repliesFor(sock, ['audio', '@safful_jnr']);
+  assert.match(replies[0], /Voice call/);
+  assert.deepStrictEqual(h.placed, [{ jid: '555000111222333@lid', options: {} }]);
+  assert.deepStrictEqual(made, ['audio']);
+});
+
+test('".call @username" says when no account has that username, and when it has a username key', async () => {
+  ca.save('audio', Buffer.from('a'));
+  const h = harness();
+  ca.setLoaderForTests(h.loader);
+  const missing = online({ resolveUsername: async () => null });
+  const none = await repliesFor(missing, ['@nobody_here']);
+  assert.strictEqual(none.length, 1);
+  assert.match(none[0], /could not find/);
+  assert.deepStrictEqual(h.placed, []);
+
+  const locked = online({ resolveUsername: async (u) => (u === 'locked_one' ? { keyRequired: true } : null) });
+  const lockedOut = await repliesFor(locked, ['@locked_one']);
+  assert.strictEqual(lockedOut.length, 1);
+  assert.match(lockedOut[0], /username key/);
+  assert.deepStrictEqual(h.placed, []);
 });
