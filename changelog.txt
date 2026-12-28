@@ -1,3 +1,8 @@
+5AFFUL V6 v1.9.0 - the bot can answer a call with your video or voice note
+- NEW: ".anticall answer" picks up a caller who is not trusted and plays your saved clip, then hangs up: your video on a video call, your voice note on a voice call. Turn it on here or in Settings > Calls. Off until you do; trusted numbers still ring you.
+- NEW: reply to a clip with ".anticall video" or ".anticall audio" to save it, ".anticall clear" to ring normally again, ".anticall delay <seconds>" to wait before picking up.
+- The call part installs itself only when you first switch answering on, so bots that do not use it carry nothing extra.
+
 5AFFUL V6 v1.8.1 - tap menus, signed updates and a lighter bot
 - NEW: the menu comes with a list to tap: pick a category, then a command. The written menu stays, and the dashboard can switch the list off (Settings > Commands and answers > Tap menu).
 - NEW: signed updates. The bot installs an update only when the maker of 5AFFUL signed it, so changed files on GitHub are refused.

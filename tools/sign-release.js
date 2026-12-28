@@ -86,4 +86,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { sign, newKeys, publicOf, staged };
+module.exports = { sign, newKeys, publicOf, staged, DEFAULT_KEY };

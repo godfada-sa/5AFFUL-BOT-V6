@@ -115,7 +115,7 @@ test('signed with the tool, installed by the updater; anything else changes noth
       const file = path.join(tmp, 'u.zip');
       fs.writeFileSync(file, zip);
       const code = `require(${JSON.stringify(path.join(bot, 'core', 'updater.js'))}).applyUpdate({ buffer: require('fs').readFileSync(${JSON.stringify(file)}) }, { keys: ${JSON.stringify(k)} }).then((r) => console.log('done', r.version, r.files), (e) => console.log(e.message))`;
-      return spawnSync(process.execPath, ['-e', code], { env: { ...process.env, NODE_PATH: path.join(ROOT, 'node_modules') }, encoding: 'utf8' }).stdout.trim();
+      return spawnSync(process.execPath, ['-e', code], { env: { ...process.env, NODE_PATH: path.dirname(path.dirname(require.resolve('adm-zip/package.json'))) }, encoding: 'utf8' }).stdout.trim();
     };
     const all = () => { const out = {}; (function look(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) look(p); else out[path.relative(bot, p).replace(/\\/g, '/')] = fs.readFileSync(p, 'utf8'); } })(bot); return out; };
 

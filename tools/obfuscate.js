@@ -7,12 +7,12 @@
 //
 //   node tools/obfuscate.js
 //
-// Then publish that folder (see the end of this file).
+// tools/release.js runs this, checks the result and signs it. Its packages are in tools/build, so the bot does not need them.
 
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const JavaScriptObfuscator = require('javascript-obfuscator');
+const JavaScriptObfuscator = require(require.resolve('javascript-obfuscator', { paths: [path.join(__dirname, 'build'), __dirname] }));
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'dist', 'obfuscated');
@@ -22,6 +22,9 @@ const SKIP_FILES = new Set([
   '5afful-v6.log', '5afful-v6.prev.log', '5afful-md.log',
   // working files that must never travel with a build
   'qr.png', 'qr-url.txt', 'qr-live.html', 'PAIR-SITE.md',
+  // only for whoever works on the bot
+  'AGENTS.md', 'CLAUDE.md', 'OPENSOURCE.md', 'tests/known-failures.txt',
+  'tools/check.js', 'tools/release.js', 'tools/build/package.json', 'tools/build/package-lock.json',
 ]);
 
 const READABLE_FILES = new Set([
