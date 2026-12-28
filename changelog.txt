@@ -1,3 +1,6 @@
+5AFFUL V6 v1.11.0 - .call tells you what happens on the call
+- NEW: when you use ".call", the bot now tells you when the person answers, when they decline, and when the call ends.
+
 5AFFUL V6 v1.10.0 - the bot can make a call and play your clip
 - NEW: reply to someone with ".call" or send ".call 234..." and the bot calls them, plays your saved video (video call) or voice note (voice call), then hangs up.
 - NEW: add "audio" or "video" to choose the kind of call: ".call audio 234..." or ".call video 234...". Without it, the bot uses your saved video when there is one.

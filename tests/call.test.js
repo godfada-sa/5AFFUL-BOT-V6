@@ -10,40 +10,51 @@ const cmd = require('../commands/call');
 
 const Status = { Offering: 'offering', Active: 'active', Ended: 'ended' };
 const made = [];
-const player = (type) => () => {
+const player = (type, hook) => () => {
   const p = new EventEmitter();
-  p.play = () => { made.push(type); setImmediate(() => p.emit('idle')); };
-  p.stop = () => {};
+  p.play = () => {
+    made.push(type);
+    if (hook) hook(type, p);
+    else setImmediate(() => p.emit('idle'));
+  };
+  p.stop = () => { p.stopped = (p.stopped || 0) + 1; };
   return p;
 };
 
-function callFor(after, calls) {
-  const c = new EventEmitter();
-  c.status = Status.Offering;
-  c.subscribe = () => {};
-  c.hangup = async () => { c.hung = (c.hung || 0) + 1; };
-  calls.push(c);
-  setImmediate(() => {
-    c.status = after;
-    c.emit('stateChange', { status: Status.Offering }, { status: after });
-  });
-  return c;
-}
-
-function harness({ after = Status.Active, placeError = '' } = {}) {
+function harness({ after = Status.Active, endReason = { by: 'peer', reason: 'declined' }, placeError = '', onPlay = null } = {}) {
   const placed = [];
   const calls = [];
   const manager = new EventEmitter();
   manager.place = async (jid, options) => {
     placed.push({ jid, options });
     if (placeError) throw new Error(placeError);
-    return callFor(after, calls);
+    const c = new EventEmitter();
+    let state = { status: Status.Offering };
+    Object.defineProperty(c, 'state', { get: () => state });
+    Object.defineProperty(c, 'status', { get: () => state.status });
+    c.set = (next) => {
+      const prev = state;
+      state = next;
+      c.emit('stateChange', prev, state);
+    };
+    c.subscribe = () => {};
+    c.hangup = async () => {
+      c.hung = (c.hung || 0) + 1;
+      if (state.status !== Status.Ended) c.set({ status: Status.Ended, endReason: { by: 'local' } });
+    };
+    calls.push(c);
+    setImmediate(() => {
+      if (after === Status.Ended) c.set({ status: Status.Ended, endReason });
+      else c.set({ status: after });
+    });
+    return c;
   };
+  const mkPlayer = (type) => player(type, onPlay ? (t, p) => onPlay(t, p, calls[calls.length - 1]) : null);
   const lib = {
     CallStatus: Status,
     entersState: async () => {},
-    createVideoPlayer: player('video'),
-    createAudioPlayer: player('audio'),
+    createVideoPlayer: mkPlayer('video'),
+    createAudioPlayer: mkPlayer('audio'),
     createVideoResource: () => ({}),
     createAudioResource: () => ({}),
     createUdpDialer: () => () => {},
@@ -81,39 +92,77 @@ test.afterEach(() => {
   made.length = 0;
 });
 
-test('place: a video call sends video and sound; a voice call sends the audio', async () => {
+test('place: a video call sends video and sound; a voice call sends the audio; both report answered and ended', async () => {
   ca.save('video', Buffer.from('v'), { width: 360, height: 800, sound: true });
   ca.save('audio', Buffer.from('a'));
   const h = harness();
   ca.setLoaderForTests(h.loader);
-
-  const s = online();
-  await ca.place(s, '2348011110001@s.whatsapp.net', 'video');
+  const events = [];
+  await ca.place(online(), '2348011110001@s.whatsapp.net', 'video', (ev) => { events.push(ev); });
   assert.deepStrictEqual(h.placed[0], { jid: '2348011110001@s.whatsapp.net', options: { video: true, fps: 15 } });
   assert.deepStrictEqual(made, ['video', 'audio']);
   assert.strictEqual(h.calls[0].hung, 1);
+  assert.deepStrictEqual(events, [{ type: 'answered' }, { type: 'ended', by: 'local', reason: '', detail: '' }]);
 
   made.length = 0;
   const h2 = harness();
   ca.setLoaderForTests(h2.loader);
-  await ca.place(online(), '2348011110002@s.whatsapp.net', 'audio');
+  const ev2 = [];
+  await ca.place(online(), '2348011110002@s.whatsapp.net', 'audio', (ev) => { ev2.push(ev); });
   assert.deepStrictEqual(h2.placed[0], { jid: '2348011110002@s.whatsapp.net', options: {} });
   assert.deepStrictEqual(made, ['audio']);
   assert.strictEqual(h2.calls[0].hung, 1);
+  assert.deepStrictEqual(ev2, [{ type: 'answered' }, { type: 'ended', by: 'local', reason: '', detail: '' }]);
 });
 
-test('place: a call that is not answered hangs up and says so, and a missing clip is refused', async () => {
+test('place: declined, busy and unanswered calls stop before answering and carry the reason', async () => {
   ca.save('audio', Buffer.from('a'));
-  const h = harness({ after: Status.Ended });
-  ca.setLoaderForTests(h.loader);
-  await assert.rejects(ca.place(online(), '2348011110003@s.whatsapp.net', 'audio'), /not answered/i);
-  assert.strictEqual(h.calls[0].hung, 1);
+
+  const declined = harness({ after: Status.Ended, endReason: { by: 'peer', reason: 'declined' } });
+  ca.setLoaderForTests(declined.loader);
+  const events = [];
+  await assert.rejects(ca.place(online(), '2348011110003@s.whatsapp.net', 'audio', (ev) => { events.push(ev); }), (err) => err.code === 'declined');
+  assert.strictEqual(declined.calls[0].hung, 1);
   assert.deepStrictEqual(made, []);
+  assert.deepStrictEqual(events, []);
+
+  const bare = harness({ after: Status.Ended, endReason: { by: 'peer' } });
+  ca.setLoaderForTests(bare.loader);
+  await assert.rejects(ca.place(online(), '2348011110003@s.whatsapp.net', 'audio'), (err) => err.code === 'declined');
+
+  const busy = harness({ after: Status.Ended, endReason: { by: 'peer', reason: 'busy' } });
+  ca.setLoaderForTests(busy.loader);
+  await assert.rejects(ca.place(online(), '2348011110003@s.whatsapp.net', 'audio'), (err) => err.code === 'busy');
+
+  const timeout = harness({ after: Status.Ended, endReason: { by: 'peer', reason: 'timeout' } });
+  ca.setLoaderForTests(timeout.loader);
+  await assert.rejects(ca.place(online(), '2348011110003@s.whatsapp.net', 'audio'), (err) => err.code === 'noanswer');
+  assert.strictEqual(timeout.calls[0].hung, 1);
 
   await assert.rejects(ca.place(online(), '2348011110004@s.whatsapp.net', 'video'), /no saved video clip/);
 });
 
-test('".call" as a reply calls the person and uses video when a video clip is saved', async () => {
+test('place: when the other person hangs up during the clip, it reports that and does not hang up again', async () => {
+  ca.save('audio', Buffer.from('a'));
+  let call;
+  const h = harness({
+    onPlay: (_type, _p, c) => {
+      call = c;
+      setImmediate(() => c.set({ status: Status.Ended, endReason: { by: 'peer', reason: 'terminate' } }));
+    },
+  });
+  ca.setLoaderForTests(h.loader);
+  const events = [];
+  await ca.place(online(), '2348011110007@s.whatsapp.net', 'audio', (ev) => { events.push(ev); });
+  assert.deepStrictEqual(events, [
+    { type: 'answered' },
+    { type: 'ended', by: 'peer', reason: 'terminate', detail: '' },
+  ]);
+  assert.strictEqual(call.hung, undefined);
+  assert.deepStrictEqual(made, ['audio']);
+});
+
+test('".call" as a reply calls the person and tells the owner when they answer and when the call ends', async () => {
   ca.save('video', Buffer.from('v'), { width: 360, height: 800, sound: false });
   ca.save('audio', Buffer.from('a'));
   const h = harness();
@@ -128,9 +177,13 @@ test('".call" as a reply calls the person and uses video when a video clip is sa
     },
   };
   const replies = await repliesFor(online(), [], { msg });
-  assert.strictEqual(replies.length, 1);
+  assert.strictEqual(replies.length, 3);
   assert.match(replies[0], /Calling 2348011112222/);
-  assert.match(replies[0], /saved video clip/);
+  assert.match(replies[0], /when they answer/);
+  assert.match(replies[1], /2348011112222 answered/);
+  assert.match(replies[1], /saved video clip/);
+  assert.match(replies[2], /Call ended/);
+  assert.match(replies[2], /I hung up/);
   assert.deepStrictEqual(h.placed, [{ jid: '2348011112222@s.whatsapp.net', options: { video: true, fps: 15 } }]);
   assert.deepStrictEqual(made, ['video']);
   assert.strictEqual(h.calls[0].hung, 1);
@@ -142,8 +195,12 @@ test('".call audio 234..." makes a voice call with the saved audio, even when a 
   const h = harness();
   ca.setLoaderForTests(h.loader);
   const replies = await repliesFor(online(), ['audio', '2348011113333']);
+  assert.strictEqual(replies.length, 3);
   assert.match(replies[0], /Calling 2348011113333/);
-  assert.match(replies[0], /saved voice clip/);
+  assert.match(replies[0], /Voice call/);
+  assert.match(replies[1], /2348011113333 answered/);
+  assert.match(replies[1], /saved voice clip/);
+  assert.match(replies[2], /Call ended/);
   assert.deepStrictEqual(h.placed, [{ jid: '2348011113333@s.whatsapp.net', options: {} }]);
   assert.deepStrictEqual(made, ['audio']);
   assert.strictEqual(h.calls[0].hung, 1);
@@ -166,21 +223,51 @@ test('".call" asks who, refuses the bot itself, and says when no clip is saved',
   assert.deepStrictEqual(h.placed, []);
 });
 
-test('".call" tells the owner when the call fails or is not answered', async () => {
+test('".call" says when the person declines, is busy, does not answer, or the call fails', async () => {
   ca.save('audio', Buffer.from('a'));
-  const h = harness({ after: Status.Ended });
-  ca.setLoaderForTests(h.loader);
-  const declined = await repliesFor(online(), ['2348011115555']);
-  assert.strictEqual(declined.length, 2);
-  assert.match(declined[0], /Calling 2348011115555/);
-  assert.match(declined[1], /did not go through/);
-  assert.match(declined[1], /not answered/i);
-  assert.strictEqual(h.calls[0].hung, 1);
 
-  const h2 = harness({ placeError: 'No callable devices for the peer' });
-  ca.setLoaderForTests(h2.loader);
-  const failed = await repliesFor(online(), ['2348011116666']);
-  assert.strictEqual(failed.length, 2);
-  assert.match(failed[1], /did not go through/);
-  assert.match(failed[1], /No callable devices/);
+  const declined = harness({ after: Status.Ended, endReason: { by: 'peer', reason: 'declined' } });
+  ca.setLoaderForTests(declined.loader);
+  const no = await repliesFor(online(), ['2348011115555']);
+  assert.strictEqual(no.length, 2);
+  assert.match(no[0], /Calling 2348011115555/);
+  assert.match(no[1], /Call declined/);
+  assert.match(no[1], /2348011115555 declined the call/);
+  assert.strictEqual(declined.calls[0].hung, 1);
+
+  const busy = harness({ after: Status.Ended, endReason: { by: 'peer', reason: 'busy' } });
+  ca.setLoaderForTests(busy.loader);
+  const onCall = await repliesFor(online(), ['2348011115555']);
+  assert.strictEqual(onCall.length, 2);
+  assert.match(onCall[1], /Call declined/);
+  assert.match(onCall[1], /on another call/);
+
+  const timeout = harness({ after: Status.Ended, endReason: { by: 'peer', reason: 'timeout' } });
+  ca.setLoaderForTests(timeout.loader);
+  const missed = await repliesFor(online(), ['2348011115555']);
+  assert.strictEqual(missed.length, 2);
+  assert.match(missed[1], /did not go through/);
+  assert.match(missed[1], /not answered/i);
+
+  const failed = harness({ placeError: 'No callable devices for the peer' });
+  ca.setLoaderForTests(failed.loader);
+  const bad = await repliesFor(online(), ['2348011116666']);
+  assert.strictEqual(bad.length, 2);
+  assert.match(bad[1], /did not go through/);
+  assert.match(bad[1], /No callable devices/);
+});
+
+test('".call" says when the other person hangs up before the clip ends', async () => {
+  ca.save('audio', Buffer.from('a'));
+  const h = harness({
+    onPlay: (_type, _p, c) => {
+      setImmediate(() => c.set({ status: Status.Ended, endReason: { by: 'peer', reason: 'terminate' } }));
+    },
+  });
+  ca.setLoaderForTests(h.loader);
+  const replies = await repliesFor(online(), ['2348011117777']);
+  assert.strictEqual(replies.length, 3);
+  assert.match(replies[1], /2348011117777 answered/);
+  assert.match(replies[2], /Call ended/);
+  assert.match(replies[2], /2348011117777 hung up/);
 });
