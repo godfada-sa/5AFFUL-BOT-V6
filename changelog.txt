@@ -1,3 +1,8 @@
+5AFFUL V6 v1.10.0 - the bot can make a call and play your clip
+- NEW: reply to someone with ".call" or send ".call 234..." and the bot calls them, plays your saved video (video call) or voice note (voice call), then hangs up.
+- NEW: add "audio" or "video" to choose the kind of call: ".call audio 234..." or ".call video 234...". Without it, the bot uses your saved video when there is one.
+- The phone's own call button cannot do this, because WhatsApp does not show calls placed on your phone to a linked device. The first call also fetches the call add-on if it is not there yet.
+
 5AFFUL V6 v1.9.2 - answering calls, made clear
 - FIXED: .anticall now tells you which calls are still turned away because no video or voice note is saved. Before, it showed a tick while callers were turned away.
 - FIXED: call answering is ready right after your panel restarts.
