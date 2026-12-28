@@ -1,3 +1,8 @@
+5AFFUL V6 v1.9.2 - answering calls, made clear
+- FIXED: .anticall now tells you which calls are still turned away because no video or voice note is saved. Before, it showed a tick while callers were turned away.
+- FIXED: call answering is ready right after your panel restarts.
+- FIXED: call answering can also be set up when the bot runs on a Windows PC.
+
 5AFFUL V6 v1.9.1 - sound stickers play on iPhone
 - FIXED: a sound sticker (.asticker) now plays on an iPhone too, with the play button, not only on Android. It is sent WhatsApp's own way now, and ".asticker iphone" is still there if a phone ever does not show it.
 
